@@ -56,9 +56,12 @@ h1{font-size:34px;margin:10px 0 4px}.sub{font-weight:700;color:#5b4300}
 <p class="small">안드로이드 7.0 이상 · 아이폰은 iOS 16.4 이상 권장.<br>새 버전이 나오면 앱 안에서 알림이 떠요.</p>
 </div>
 <script>
-// GitHub Pages(사용자.github.io/저장소)에서 릴리스 링크로 연결
-(function(){var h=location.hostname,p=location.pathname.split('/').filter(Boolean);
- if(/github\.io$/.test(h)&&p.length){var u=h.split('.')[0];document.getElementById('dl').href='https://github.com/'+u+'/'+p[0]+'/releases/latest/download/naesin-dolphin.apk';}})();
+// 최신 릴리스에서 .apk 파일을 찾아 버튼에 연결 (파일 이름에 버전이 붙어도 OK)
+(function(){var a=document.getElementById('dl'),v=document.getElementById('ver');
+ a.href='https://github.com/huiseong0630/naesin-dolphin/releases/latest';
+ fetch('https://api.github.com/repos/huiseong0630/naesin-dolphin/releases/latest').then(function(r){return r.json();}).then(function(j){
+  var f=(j.assets||[]).filter(function(x){return /\.apk$/.test(x.name);})[0];if(!f)return;
+  a.href=f.browser_download_url;v.textContent='최신 '+j.tag_name+' · '+(f.size/1048576).toFixed(1)+'MB';}).catch(function(){});})();
 </script>
 </body>
 </html>
