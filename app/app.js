@@ -1,5 +1,5 @@
 /* ===== 내신돌고래 ===== */
-var APP_VER="2.1.0";
+var APP_VER="2.1.1";
 function icon(n,cls){return '<img class="ico '+(cls||"")+'" src="img/ic/'+n+'.png" alt="">';}
 BANK.forEach(function(x){x.id=x.u+"|"+x.q+(x.p?"|"+x.p.slice(0,16):"");});
 var SOON={};COURSES.forEach(function(c){if(c.soon)c.units.forEach(function(u){SOON[u.id]=1;});});
@@ -104,7 +104,14 @@ function mount(h){L=null;app.innerHTML="";var el=$('<div class="page">'+h+nav()+
  el.querySelectorAll(".nav button").forEach(function(b){b.onclick=function(){var t=b.getAttribute("data-t");if(t==="shop"){shop();return;}TAB=t;({learn:home,league:league,set:settings})[TAB]();};});
  var cc=el.querySelector("#cc");if(cc)cc.onclick=pickCourse;el.querySelectorAll("[data-shop]").forEach(function(b){b.onclick=function(){shop();};});return el;}
 /* ---- 학습 경로 (듀오링고식) ---- */
-function unitItems(uid){return BANK.filter(function(x){return x.u===uid;});}
+function hsh(t){var h=2166136261;t=String(t);for(var i=0;i<t.length;i++){h^=t.charCodeAt(i);h=Math.imul(h,16777619);}return h>>>0;}
+function unitItems(uid){return BANK.filter(function(x){return x.u===uid;}).sort(function(a,b){return hsh(a.id)-hsh(b.id);});}
+/* 최근에 본 문제는 덜, 적게 본 문제·약한 문제는 더 */
+function noteSeen(id){if(!S.recent)S.recent=[];var i=S.recent.indexOf(id);if(i>=0)S.recent.splice(i,1);S.recent.push(id);if(S.recent.length>60)S.recent.shift();}
+function pickFresh(pool,n,exclude){exclude=exclude||{};var rc=S.recent||[],L2=rc.length;
+ return pool.filter(function(x){return !exclude[x.id];}).map(function(x){var r=S.items[x.id]||{seen:0,b:0,w:0},ri=rc.indexOf(x.id);
+  var sc=Math.min(r.seen||0,6)*0.6+(ri>=0?3+3*(ri/Math.max(1,L2)):0)+Math.random()*1.6-((r.w>0&&r.b<2)?1.2:0)-(dueNow(x.id)&&r.seen?0.8:0);return {x:x,s:sc};})
+  .sort(function(a,b){return a.s-b.s;}).slice(0,n).map(function(o){return o.x;});}
 function isAdv(key){return key.slice(-1)==="+";}
 function baseId(key){return isAdv(key)?key.slice(0,-1):key;}
 function buildPath(key){var uid=baseId(key),all=unitItems(uid);
@@ -213,10 +220,14 @@ function openChest_old(uid,i){S.path[uid]=Math.max(pathDone(uid),i+1);var gain=2
  var sh=$('<div class="sheet"><div class="sh-in" style="text-align:center"><div class="pop">'+icon("chest","big")+'</div><img class="mascot pop" src="img/finny_cheer.png" alt=""><div class="nct" style="color:#d97706">+'+gain+' XP · ❤️+1</div><div class="bubble solo">보물 득템! 단원 평가까지 한 걸음 💪</div><button class="btn" id="ok">좋아!</button></div></div>');
  document.body.appendChild(sh);sh.querySelector("#ok").onclick=function(){sh.remove();home();};if(online())pushXP().catch(function(){});}
 function startNode(key,i){regen();if(!infOn()&&S.hearts<=0){toast("하트가 없어! 상점이나 오답 복습으로 충전하자");return;}
- var nd=buildPath(key)[i],q;
- if(nd.t==="lesson")q=shuf(nd.items);
- else if(nd.t==="review")q=shuf(nd.items).sort(function(a,b){var ra=rec(a.id),rb=rec(b.id);return (ra.b-ra.w)-(rb.b-rb.w);}).slice(0,8);
- else q=shuf(nd.items).slice(0,12);
+ var path=buildPath(key),nd=path[i],q,done=pathDone(key);
+ if(nd.t==="lesson"){
+  if(i<done){var mine={};nd.items.forEach(function(x){mine[x.id]=1;});var pool=[];path.forEach(function(p,j){if(j<done&&p.t==="lesson"&&j!==i)pool=pool.concat(p.items);});
+   var a1=pickFresh(nd.items,pool.length?4:8);a1.forEach(function(x){mine[x.id]=1;});q=a1.concat(pickFresh(pool.concat(nd.items),8-a1.length,mine));}
+  else{var own={};nd.items.forEach(function(x){own[x.id]=1;});var prev=[];path.forEach(function(p,j){if(j<i&&p.t==="lesson")prev=prev.concat(p.items);});
+   q=nd.items.concat(pickFresh(prev,Math.min(2,prev.length),own));}}
+ else if(nd.t==="review")q=pickFresh(nd.items,8);
+ else q=pickFresh(nd.items,12);
  q=shuf(q);L={uid:baseId(key),key:key,node:i,ntype:nd.t,practice:false,q:q,i:0,total:q.length,done:0,xp:0,retry:{},combo:0};render();}
 function poolOf(id){var cid=S.course;var inC=BANK.filter(function(x){return UNIT_OF[x.u]===cid;});
  if(id==="all")return inC;if(id==="due")return inC.filter(function(x){var r=S.items[x.id];return r&&r.seen>0&&r.due<=dayNum(today());});if(id==="wrong")return inC.filter(function(x){var r=S.items[x.id];return r&&r.w>0&&r.b<2;});return BANK.filter(function(x){return x.u===id;});}
@@ -305,9 +316,7 @@ function start(uid){regen();var practice=uid==="wrong";
  if(!practice&&!infOn()&&S.hearts<=0){toast("하트가 없어! 오답 복습으로 충전하자");return;}
  var pool=poolOf(uid);if(!pool.length){toast("아직 문제가 없어");return;}
  if(uid==="due"&&!pool.length){toast("오늘 복습할 문제는 다 했어 👍");return;}
- var due=shuf(pool.filter(function(x){return dueNow(x.id);})).sort(function(a,b){return rec(a.id).b-rec(b.id).b;});
- var rest=shuf(pool.filter(function(x){return !dueNow(x.id);}));
- var q=shuf(due.concat(rest).slice(0,Math.min(10,pool.length)));
+ var q=shuf(pickFresh(pool,Math.min(10,pool.length)));
  L={uid:uid,practice:practice,q:q,i:0,total:q.length,done:0,xp:0,retry:{},combo:0};render();}
 function render(){var x=L.q[L.i];L.state="ask";L.sel=null;
  var pct=Math.round(L.done/L.total*100);
@@ -473,11 +482,11 @@ function examSheet(){var units=course().units.map(function(u){return u.id;}),pic
  sh.querySelector("#eall").onclick=function(){var all=sh.querySelectorAll("#eu .cchip2.sel").length===units.length;sh.querySelectorAll("#eu .cchip2").forEach(function(z){z.classList.toggle("sel",!all);});sync();};
  sh.querySelector("#ego").onclick=function(){sh.remove();examStart(pick,min);};}
 function examStart(units,min){var pool=BANK.filter(function(x){return units.indexOf(x.u)>=0&&x.t!=="match";});if(!pool.length){toast("문제가 없어");return;}
- var q=shuf(pool).slice(0,EX_N[min]);
+ var q=shuf(pickFresh(pool,EX_N[min]));
  L={uid:"exam",practice:true,exam:{end:Date.now()+min*60000,min:min,units:units,res:[],t0:Date.now()},q:q,i:0,total:q.length,done:0,xp:0,retry:{},combo:0};render();
  var iv=setInterval(function(){if(!L||!L.exam){clearInterval(iv);return;}var left=L.exam.end-Date.now(),el=document.getElementById("tmr");if(el){el.textContent=fmtT(left);el.parentNode.classList.toggle("hurry",left<30000);}
   if(left<=0){clearInterval(iv);toast("⏰ 시간 끝!");examFinish();}},250);}
-function examAnswer(x,ok,ans,html){var r=rec(x.id);r.seen++;if(ok){r.b=Math.min(5,r.b+1);r.due=dayNum(today())+IV[r.b];}else{r.w++;r.b=0;r.due=dayNum(today());}save();
+function examAnswer(x,ok,ans,html){var r=rec(x.id);r.seen++;noteSeen(x.id);noteSeen(x.id);if(ok){r.b=Math.min(5,r.b+1);r.due=dayNum(today())+IV[r.b];}else{r.w++;r.b=0;r.due=dayNum(today());}save();
  L.exam.res.push({x:x,ok:ok,ans:ans,html:html});L.done++;L.state="fb";
  var ft=document.getElementById("ft");ft.innerHTML='<div class="in"><div class="fb" style="color:#6b7280">기록했어 ✍️</div></div>';
  setTimeout(function(){if(!L||!L.exam)return;L.i++;if(L.i>=L.q.length)examFinish();else render();},350);}
