@@ -1,5 +1,5 @@
 /* ===== 내신돌고래 ===== */
-var APP_VER="2.1.1";
+var APP_VER="2.1.2";
 function icon(n,cls){return '<img class="ico '+(cls||"")+'" src="img/ic/'+n+'.png" alt="">';}
 BANK.forEach(function(x){x.id=x.u+"|"+x.q+(x.p?"|"+x.p.slice(0,16):"");});
 var SOON={};COURSES.forEach(function(c){if(c.soon)c.units.forEach(function(u){SOON[u.id]=1;});});
@@ -99,9 +99,9 @@ function course(){for(var i=0;i<COURSES.length;i++)if(COURSES[i].id===S.course)r
 /* ---- 공통 틀 ---- */
 function topbar(){var st=icon("flame","ti"+(S.last===today()?"":" off"));
  return '<div class="top"><button class="cchip" id="cc">'+course().ic+' '+esc(course().name)+' ▾</button><span class="st"><button class="stb" id="stk">'+st+S.streak+(S.freeze?'<span class="fzb">'+icon("freeze","ti")+'</span>':'')+'</button><button class="stb" data-shop="1">'+icon("gem","ti")+S.gems+'</button><button class="stb" data-shop="1" style="color:#e5484d">'+icon(infOn()?"infinity":"heart","ti")+(infOn()?"":S.hearts)+'</button></span></div>';}
-function nav(){return '<div class="nav"><button data-t="learn" class="'+(TAB==="learn"?"on":"")+'">'+icon("home","ni")+'<br>학습</button><button data-t="league" class="'+(TAB==="league"?"on":"")+'">'+icon("medal","ni")+'<br>리그</button><button data-t="shop">'+icon("gem","ni")+'<br>상점</button><button data-t="set" class="'+(TAB==="set"?"on":"")+'">'+icon("gear","ni")+'<br>설정</button></div>';}
+function nav(){return '<div class="nav"><button data-t="learn" class="'+(TAB==="learn"?"on":"")+'">'+icon("home","ni")+'<br>학습</button><button data-t="league" class="'+(TAB==="league"?"on":"")+'">'+icon("medal","ni")+'<br>리그</button><button data-t="shop">'+icon("gem","ni")+'<br>상점</button><button data-t="me" class="'+(TAB==="me"?"on":"")+'">'+(loggedIn()&&S.acc.avatar?'<img class="ico ni navav" src="'+esc(S.acc.avatar)+'">':icon("me","ni"))+'<br>프로필</button><button data-t="set" class="'+(TAB==="set"?"on":"")+'">'+icon("gear","ni")+'<br>설정</button></div>';}
 function mount(h){L=null;app.innerHTML="";var el=$('<div class="page">'+h+nav()+'</div>');setTimeout(function(){var k=el.querySelector("#stk");if(k)k.onclick=streakSheet;},0);app.appendChild(el);
- el.querySelectorAll(".nav button").forEach(function(b){b.onclick=function(){var t=b.getAttribute("data-t");if(t==="shop"){shop();return;}TAB=t;({learn:home,league:league,set:settings})[TAB]();};});
+ el.querySelectorAll(".nav button").forEach(function(b){b.onclick=function(){var t=b.getAttribute("data-t");if(t==="shop"){shop();return;}TAB=t;({learn:home,league:league,set:settings,me:myProfile})[TAB]();};});
  var cc=el.querySelector("#cc");if(cc)cc.onclick=pickCourse;el.querySelectorAll("[data-shop]").forEach(function(b){b.onclick=function(){shop();};});return el;}
 /* ---- 학습 경로 (듀오링고식) ---- */
 function hsh(t){var h=2166136261;t=String(t);for(var i=0;i<t.length;i++){h^=t.charCodeAt(i);h=Math.imul(h,16777619);}return h>>>0;}
@@ -203,7 +203,7 @@ function shop(after){regen();
  sh.querySelectorAll("[data-b]").forEach(function(b){b.onclick=function(){var it=SHOP.filter(function(x){return x.id===b.getAttribute("data-b");})[0];
   if(S.gems<it.cost){toast("보석이 부족해 💎");return;}S.gems-=it.cost;if(it.id==="fz"){S.freeze=Math.min(2,S.freeze+1);}else if(it.id==="inf3"){addInf(3*864e5);}else S.hearts=it.id==="hf"?5:Math.min(5,S.hearts+1);if(S.hearts>=5)S.hts=Date.now();save();syncUp();play("correct");
   toast(it.id==="fz"?"🧊 프리즈 장착! ("+S.freeze+"/2)":it.id==="inf3"?"♾️ 무한 하트 누적 "+fmtLeft(S.infUntil-Date.now())+" 남음":it.ic+" 충전 완료!");sh.remove();if(after)after();else{refresh();shop();}};});}
-function refresh(){if(L)return;({learn:home,league:league,set:settings})[TAB]();}
+function refresh(){if(L)return;({learn:home,league:league,set:settings,me:myProfile})[TAB]();}
 var CHEST=[{w:28,g:20},{w:16,g:40},{w:5,g:100,r:"대박"},{w:14,x:15},{w:9,x:30},{w:11,h:1},{w:4,h:5,r:"레어"},{w:5,g:30,x:20,r:"레어"},{w:8,inf:1}];
 var INF_DUR=[[35,30],[30,60],[20,180],[10,720],[5,1440]];
 function rollInf(){var t=0,r;INF_DUR.forEach(function(d){t+=d[0];});r=Math.random()*t;for(var i=0;i<INF_DUR.length;i++){r-=INF_DUR[i][0];if(r<0)return INF_DUR[i][1];}return 30;}
@@ -562,6 +562,16 @@ function checkBadges(){var s=st(),hr=new Date().getHours();if(s.lessons>=1)award
  if(S.xp>=1000)award("xp1k");if(S.xp>=5000)award("xp5k");if((s.reviews||0)>=5)award("rv5");if(hr>=23)award("owl");if(hr<7&&hr>=4)award("bird");
  if(course().units.some(function(u){return mastery(u.id).lv>=5;}))award("lv5");}
 function badgeGrid(bs){bs=bs||{};return '<div class="bgrid">'+BADGES.map(function(b){var on=!!bs[b.id];return '<div class="bdg'+(on?" on":"")+'"><div class="bic">'+(on?b.ic:"🔒")+'</div><div class="bn">'+b.n+'</div><div class="bd">'+b.d+'</div></div>';}).join("")+'</div>';}
+function myProfile(){TAB="me";var bs=S.badges||{},nb=Object.keys(bs).length,name=loggedIn()?S.acc.name:"게스트";
+ var h=topbar()+'<div class="home"><div class="pfcard">'+(loggedIn()?avHTML(S.acc.avatar,S.acc.name,"xl"):'<img class="mascot" src="img/finny_wave.png" alt="" style="width:88px;height:88px">')+
+ '<div class="nct" style="color:var(--ink)">'+esc(name)+'</div><div class="small">'+(loggedIn()?'@'+esc(S.acc.username):'로그인하면 친구들이 내 프로필을 볼 수 있어')+'</div></div>'+
+ '<div class="cards"><div class="card"><div class="k" style="background:#f97316">스트릭</div><div class="v">🔥'+S.streak+'</div></div><div class="card"><div class="k" style="background:#f5a524">총 XP</div><div class="v">'+S.xp+'</div></div><div class="card"><div class="k" style="background:#3b8cff">이번 주</div><div class="v">'+S.wk.xp+'</div></div></div>'+
+ '<div class="cards"><div class="card"><div class="k" style="background:#3fb950">올킬</div><div class="v">'+(st().perfects||0)+'</div></div><div class="card"><div class="k" style="background:#6366f1">레슨</div><div class="v">'+(st().lessons||0)+'</div></div><div class="card"><div class="k" style="background:#5aaef2">프리즈</div><div class="v">🧊'+(S.freeze||0)+'</div></div></div>'+
+ '<div class="lbl">🏆 배지 '+nb+' / '+BADGES.length+' <span class="small">눌러서 조건 보기</span></div>'+badgeGrid(bs)+
+ '<div class="lbl">👑 단원 숙련도</div><div class="goal">'+course().units.map(function(u){var m=mastery(u.id);return '<div class="mrow"><span class="mnm">'+esc(u.name.replace(/^주제 /,""))+'</span><span class="qbar"><i style="width:'+m.pct+'%"></i></span><b>Lv.'+m.lv+'</b></div>';}).join("")+'</div>'+
+ (loggedIn()?'':'<button class="btn" id="lg">로그인하고 기록 지키기</button>')+'</div>';
+ var el=mount(h);var lg=el.querySelector("#lg");if(lg)lg.onclick=function(){authScreen("login");};
+ el.querySelectorAll(".bdg").forEach(function(b,i){b.onclick=function(){var x=BADGES[i];toast((bs[x.id]?"✅ "+bs[x.id]+" 획득 · ":"🔒 ")+x.n+" — "+x.d);};});}
 function badgeSheet(){var n=Object.keys(S.badges||{}).length;var sh=$('<div class="sheet"><div class="sh-in"><div class="qt">🏆 내 배지 '+n+' / '+BADGES.length+'</div>'+badgeGrid(S.badges)+'<button class="btn ghost" id="cx">닫기</button></div></div>');document.body.appendChild(sh);sh.querySelector("#cx").onclick=function(){sh.remove();};}
 /* --- 스트릭 마일스톤 --- */
 var MS={3:{g:30},7:{g:70,fz:1},14:{g:100},30:{g:200,fz:1},50:{g:300},100:{g:500,fz:2}};
