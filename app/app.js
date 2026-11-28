@@ -1,5 +1,5 @@
 /* ===== 내신돌고래 ===== */
-var APP_VER="2.0.0";
+var APP_VER="2.1.0";
 function icon(n,cls){return '<img class="ico '+(cls||"")+'" src="img/ic/'+n+'.png" alt="">';}
 BANK.forEach(function(x){x.id=x.u+"|"+x.q+(x.p?"|"+x.p.slice(0,16):"");});
 var SOON={};COURSES.forEach(function(c){if(c.soon)c.units.forEach(function(u){SOON[u.id]=1;});});
@@ -40,7 +40,7 @@ function rpc(fn,body){if(!hasServer())return Promise.reject(new Error("서버가
  .then(function(r){return r.text().then(function(t){if(!r.ok){var m=t;try{m=JSON.parse(t).message||t;}catch(e){}
    if(/login required/.test(m)){S.acc=null;save();m="로그인이 만료됐어. 다시 로그인해 줘";}throw new Error(m);}
    return t?JSON.parse(t):null;});});}
-function snapshot(){return {goal:S.goal,infUntil:S.infUntil,path:S.path,gems:S.gems,xp:S.xp,streak:S.streak,last:S.last,hearts:S.hearts,hts:S.hts,items:S.items,daily:S.daily,wk:S.wk,course:S.course,freeze:S.freeze};}
+function snapshot(){return {goal:S.goal,infUntil:S.infUntil,path:S.path,gems:S.gems,xp:S.xp,streak:S.streak,last:S.last,hearts:S.hearts,hts:S.hts,items:S.items,daily:S.daily,wk:S.wk,course:S.course,freeze:S.freeze,badges:S.badges,ms:S.ms,dday:S.dday,st:S.st};}
 var syncT=null;
 function syncUp(){if(!loggedIn()||!hasServer())return;clearTimeout(syncT);syncT=setTimeout(function(){rpc("save_progress",{p_token:S.acc.token,p_data:snapshot()}).catch(function(){});},800);}
 function pushXP(){if(!online())return Promise.resolve(null);weekRoll();return rpc("submit_xp",{p_token:S.acc.token,p_week:S.wk.k,p_xp:S.wk.xp});}
@@ -48,7 +48,7 @@ function board(){if(!S.acc.league)return Promise.resolve([]);return rpc("leaderb
 function claimGrants(){if(!loggedIn()||!hasServer())return;rpc("claim_grants",{p_token:S.acc.token}).then(function(r){if(r&&r.gems>0){S.gems=(S.gems||0)+r.gems;save();syncUp();play("complete");toast("🎁 지급 도착! 💎+"+r.gems+(r.note?" ("+r.note+")":""));refresh();}}).catch(function(){});}
 function afterLogin(res){var cloud=res.progress;
  S.acc={token:res.token,id:res.id,username:res.username,name:res.name,league:res.league||""};
- if(cloud&&(cloud.xp||0)>(S.xp||0)){["goal","infUntil","gems","xp","streak","last","hearts","hts","items","daily","wk","course","path","freeze"].forEach(function(k){if(cloud[k]!==undefined)S[k]=cloud[k];});weekRoll();toast("서버에 저장된 기록을 불러왔어");}
+ if(cloud&&(cloud.xp||0)>(S.xp||0)){["goal","infUntil","gems","xp","streak","last","hearts","hts","items","daily","wk","course","path","freeze","badges","ms","dday","st"].forEach(function(k){if(cloud[k]!==undefined)S[k]=cloud[k];});weekRoll();toast("서버에 저장된 기록을 불러왔어");}
  else toast("로그인 완료! 반가워 "+res.name);
  S.skipAuth=true;save();syncUp();setTimeout(claimGrants,800);nativeSync();if(S.wk.xp)pushXP().catch(function(){});}
 /* ---- 로그인 화면 ---- */
@@ -134,18 +134,19 @@ function home(){TAB="learn";regen();weekRoll();applyFreeze();save();if(!S.path)S
  var gx=goalXP(),g=Math.min(100,Math.round(S.daily.xp/gx*100));
  var greet=(S.last===today()&&S.streak>1)?pick(FIN.streak).replace('{n}',S.streak):pick(FIN.hello);
  var h=topbar()+'<div class="home">'+finny(greet,'happy');
- h+='<button class="goal goalbtn" id="goal"><b>오늘의 목표</b> <span class="small">'+S.daily.xp+' / '+gx+' XP · 이번 주 '+S.wk.xp+' XP</span><span class="gedit">✏️ 변경</span><div class="bar"><i style="width:'+g+'%"></i></div>'+(g>=100?'<div class="small" style="margin-top:6px">🎉 오늘 목표 달성!</div>':'')+'</button>';
+ h+=ddayHTML();
+ h+='<button class="goal goalbtn" id="goal"><b>오늘의 목표</b> <span class="small">'+S.daily.xp+' / '+gx+' XP · 이번 주 '+S.wk.xp+' XP</span><span class="gedit">✏️ 변경</span><div class="bar"><i style="width:'+g+'%"></i></div>'+(g>=100?'<div class="small" style="margin-top:6px">🎉 오늘 목표 달성!</div>':'')+'</button>'+questHTML()+'<div class="quick"><button class="qbtn" id="wnb">📒 오답노트<span>틀린 문제 모아보기</span></button><button class="qbtn" id="trb">🪤 함정 카드<span>헷갈리는 짝 '+TRAPS.filter(function(t){return UNIT_OF[t.u]===S.course;}).length+'장</span></button></div>';
  var wn=poolOf("wrong").length,dn=poolOf("due").length;
  h+='<button class="exambtn" id="exam"><span class="ex1">⏱ 실전 모드</span><span class="ex2">시간 제한 · 하트 없이 끝까지 · 마지막에 채점</span></button>';
  h+='<div class="quick"><button class="qbtn" data-q="due">'+icon("review","qi")+' 간격 복습<span>'+(dn?dn+"문제 대기":"오늘은 없음")+'</span></button><button class="qbtn" data-q="wrong">'+icon("review","qi")+' 오답 복습<span>'+(wn?wn+"문제":"없음")+'</span></button><button class="qbtn" data-q="all">'+icon("star","qi")+' 전체 랜덤<span>섞어서 10문제</span></button></div>';
  course().units.forEach(function(u){var nodes=buildPath(u.id),done=pathDone(u.id),adv=buildPath(u.id+"+");
-  h+='<div class="ubanner" style="background:'+u.c+'"><div class="ut1">'+esc(u.name)+'</div><div class="ut2">'+Math.min(done,nodes.length)+' / '+nodes.length+' 완료'+(adv.length&&done>=nodes.length?' · 🔥 심화 '+Math.min(pathDone(u.id+"+"),adv.length)+' / '+adv.length:'')+'</div></div>';
+  h+='<div class="ubanner" style="background:'+u.c+'"><div class="ut1">'+esc(u.name)+lvHTML(u.id)+'</div><div class="ut2">'+Math.min(done,nodes.length)+' / '+nodes.length+' 완료'+(adv.length&&done>=nodes.length?' · 🔥 심화 '+Math.min(pathDone(u.id+"+"),adv.length)+' / '+adv.length:'')+'</div></div>';
   h+=pathHTML(u.id,u.c);
   if(adv.length){if(done>=nodes.length)h+='<div class="advhead">'+icon("adv","qi")+' 심화 단계</div>'+pathHTML(u.id+"+","#7c3aed");
    else h+='<div class="advlock">'+icon("lock","qi")+' 심화 단계 · 단원 평가를 통과하면 열려</div>';}});
  h+='<div class="small" style="text-align:center;margin:10px 0 4px">'+(infOn()?'♾️ 무한 하트 '+fmtLeft(S.infUntil-Date.now())+' 남음 · ':'')+(S.hearts<5&&!infOn()?'❤️ 1개 충전까지 약 '+Math.max(1,30-Math.floor((Date.now()-S.hts)/60000))+'분':'')+'</div></div>';
  var el=mount(h);if(S.gemGift){S.gemGift=0;save();setTimeout(function(){toast("🎁 보석 상점 오픈 기념 💎100 선물!");},400);}
- el.querySelector("#goal").onclick=goalSheet;el.querySelector("#exam").onclick=examSheet;
+ el.querySelector("#goal").onclick=goalSheet;el.querySelector("#dd").onclick=ddaySheet;el.querySelector("#wnb").onclick=function(){wrongNote();};el.querySelector("#trb").onclick=function(){trapCards(0);};el.querySelector("#exam").onclick=examSheet;
  el.querySelectorAll(".qbtn").forEach(function(b){b.onclick=function(){start(b.getAttribute("data-q"));};});
  el.querySelectorAll(".node").forEach(function(b){b.onclick=function(){nodeCard(b.getAttribute("data-k"),+b.getAttribute("data-i"));};});
  var cur=el.querySelector(".node.n-cur");if(cur&&!home._scrolled){home._scrolled=1;setTimeout(function(){cur.scrollIntoView({block:"center"});},50);}}
@@ -239,7 +240,7 @@ function league(){TAB="league";weekRoll();
  if(LTAB==="friends")friendsView(lb);else leagueView(lb);}
 function avHTML(src,name,cls){return src?'<img class="av '+(cls||"")+'" src="'+esc(src)+'" alt="">':'<span class="av ph '+(cls||"")+'">'+esc(String(name||"?").slice(0,1))+'</span>';}
 function rowHTML(r,i,me,extra){var medal=i===0?"🥇":i===1?"🥈":i===2?"🥉":(i+1);
- return '<div class="row'+(me?" me":"")+'"><span class="rk">'+medal+'</span>'+avHTML(r.avatar,r.name)+'<span class="nm">'+esc(r.name)+(me?" (나)":"")+'<span class="uid">@'+esc(r.username||"")+'</span></span><span class="xpv">'+r.xp+' XP</span>'+(extra||"")+'</div>';}
+ return '<div class="row'+(me?" me":"")+'"'+(r.player_id&&(r.status==="me"||r.status==="friend")?' data-pid="'+r.player_id+'"':'')+'><span class="rk">'+medal+'</span>'+avHTML(r.avatar,r.name)+'<span class="nm">'+esc(r.name)+(me?" (나)":"")+'<span class="uid">@'+esc(r.username||"")+'</span></span><span class="xpv">'+r.xp+' XP</span>'+(extra||"")+'</div>';}
 function friendsView(lb){
  lb.innerHTML='<div class="small" style="text-align:center;padding:20px">불러오는 중…</div>';
  pushXP().catch(function(){}).then(friendsLoad).then(function(rows){rows=rows||[];
@@ -254,7 +255,7 @@ function friendsView(lb){
   rank.forEach(function(r,i){var me=r.status==="me";h+=rowHTML(r,i,me,me?"":'<button class="mini-btn pk" data-poke="'+r.player_id+'" data-n="'+esc(r.name)+'">👉</button><button class="xbtn" data-del="'+r.player_id+'" data-n="'+esc(r.name)+'">✕</button>');});
   if(rank.length<=1)h+='<div class="goal small" style="margin-top:10px">아직 친구가 없어. 위에 친구 아이디를 넣어 봐 🐬</div>';
   if(out.length){h+='<div class="lbl">⏳ 보낸 요청</div>';out.forEach(function(r){h+='<div class="row req"><span class="nm">'+esc(r.name)+'<span class="uid">@'+esc(r.username)+'</span></span><span class="small">수락 대기</span><button class="mini-btn" data-del="'+r.player_id+'" data-n="">취소</button></div>';});}
-  lb.innerHTML=h;fsView(lb,rank.filter(function(r){return r.status==="friend";}));
+  lb.innerHTML=h;lb.querySelectorAll(".row[data-pid]").forEach(function(r){r.onclick=function(e){if(e.target.closest("button"))return;profileSheet(r.getAttribute("data-pid"));};});fsView(lb,rank.filter(function(r){return r.status==="friend";}));
   lb.querySelectorAll("[data-poke]").forEach(function(b){b.onclick=function(){rpc("poke",{p_token:S.acc.token,p_to:b.getAttribute("data-poke")}).then(function(){toast("👉 "+b.getAttribute("data-n")+"를 찔렀어!");b.disabled=true;}).catch(function(e){toast(e.message);});};});
   var q=lb.querySelector("#fq");
   lb.querySelector("#fa").onclick=function(){var u=q.value.trim().replace(/^@/,"");if(!u){toast("아이디를 넣어줘");return;}
@@ -283,12 +284,15 @@ function settings(){TAB="set";
  var h=topbar()+'<div class="home">'+acc+
  '<div class="goal" style="display:flex;justify-content:space-between;align-items:center"><b>효과음</b><button class="btn '+(S.sound?"":"ghost")+'" id="snd" style="width:auto;padding:8px 18px;margin:0">'+(S.sound?"켜짐":"꺼짐")+'</button></div>'+
  (!window.Store?'<div class="goal small">📱 웹앱 버전은 알림이 없어. 연속 학습은 상단 🔥를 눌러 확인해 줘!</div>':'<div class="goal" style="display:flex;justify-content:space-between;align-items:center"><span><b>연속 학습 알림</b><div class="small">아직 안 했으면 이 시간에 알려줘</div></span><select id="rmh" class="selbox">'+[0,18,19,20,21,22,23].map(function(v){return '<option value="'+v+'"'+((S.remind.on?S.remind.h:0)===v?" selected":"")+'>'+(v?v+"시":"끄기")+'</option>';}).join("")+'</select></div>')+
+ '<div class="goal" style="display:flex;justify-content:space-between;align-items:center"><b>🌙 다크 모드</b><button class="btn '+(S.dark?"":"ghost")+'" id="drk" style="width:auto;padding:8px 18px;margin:0">'+(S.dark?"켜짐":"꺼짐")+'</button></div>'+
+ '<button class="btn ghost" id="bdg">🏆 내 배지 ('+Object.keys(S.badges||{}).length+'/'+BADGES.length+')</button><button class="btn ghost" id="ddb">📅 시험 D-day 설정</button>'+(isAdmin()?'<button class="btn blue" id="adm">🛠 관리자</button>':'')+
  '<button class="btn ghost" id="upd">🔔 업데이트 확인</button><button class="linkbtn" id="srv">서버 설정 ('+(hasServer()?"연결됨":"미설정")+')</button>'+
  '<div class="small" style="margin-top:8px">총 XP ⭐ '+S.xp+' · 총 '+BANK.length+'문제 · 버전 '+APP_VER+'</div><div class="small" style="margin-top:4px">📌 통합사회·통합과학·영어는 업데이트 예정</div></div>';
  var el=mount(h);
  el.querySelector("#snd").onclick=function(){S.sound=!S.sound;save();if(S.sound)play("correct");settings();};
  el.querySelector("#srv").onclick=function(){serverSheet(settings);};
  el.querySelector("#upd").onclick=function(){checkUpdate(true);};
+ el.querySelector("#drk").onclick=function(){S.dark=!S.dark;save();applyDark();settings();};el.querySelector("#bdg").onclick=badgeSheet;el.querySelector("#ddb").onclick=ddaySheet;var adm=el.querySelector("#adm");if(adm)adm.onclick=function(){adminPage();};
  var rmh=el.querySelector("#rmh");if(rmh)rmh.onchange=function(){var v=+this.value;S.remind=v?{on:true,h:v}:{on:false,h:S.remind.h};save();nativeSync();if(v&&window.Store&&Store.askNotif)Store.askNotif();toast(v?"매일 "+v+"시에 확인할게 🔔":"알림 껐어");};
  var avp=el.querySelector("#avp");if(avp){var avf=el.querySelector("#avf");avp.onclick=function(){avf.click();};avf.onchange=function(){if(avf.files&&avf.files[0])setAvatar(avf.files[0]);};}
  var avd=el.querySelector("#avd");if(avd)avd.onclick=function(){rpc("set_avatar",{p_token:S.acc.token,p_data:null}).then(function(){S.acc.avatar=null;save();toast("사진을 지웠어");settings();}).catch(function(e){toast(e.message);});};
@@ -307,14 +311,14 @@ function start(uid){regen();var practice=uid==="wrong";
  L={uid:uid,practice:practice,q:q,i:0,total:q.length,done:0,xp:0,retry:{},combo:0};render();}
 function render(){var x=L.q[L.i];L.state="ask";L.sel=null;
  var pct=Math.round(L.done/L.total*100);
- var h='<div class="lesson"><div class="lhead"><button class="x" id="qx">✕</button><div class="prog"><i style="width:'+pct+'%"></i></div><span class="hearts">'+(L.exam?'⏱ <b id="tmr">'+fmtT(L.exam.end-Date.now())+'</b>':L.practice||infOn()?icon("infinity","ti"):icon("heart","ti")+S.hearts)+'</span></div><div class="qa" id="qa"></div><div class="foot" id="ft"><div class="in"><button class="btn" id="chk" disabled>확인</button></div></div></div>';
+ var h='<div class="lesson"><div class="lhead"><button class="x" id="qx">✕</button><div class="prog"><i style="width:'+pct+'%"></i></div>'+(L.exam?'':'<button class="hintb" id="hint">💡10</button>')+'<span class="hearts">'+(L.exam?'⏱ <b id="tmr">'+fmtT(L.exam.end-Date.now())+'</b>':L.practice||infOn()?icon("infinity","ti"):icon("heart","ti")+S.hearts)+'</span></div><div class="qa" id="qa"></div><div class="foot" id="ft"><div class="in"><button class="btn" id="chk" disabled>확인</button></div></div></div>';
  app.innerHTML="";app.appendChild($(h));
  document.getElementById("qx").onclick=quit;
  var qa=document.getElementById("qa");
  var tagN={fill:"이름 쓰기",mcq:"고르기",ox:"O / X",order:"순서 배열",match:"짝 맞추기",cloze:"빈칸 채우기",type:"빈칸 직접 쓰기",spot:"틀린 곳 찾기",tl:"연표 끼워 넣기"}[x.t];if(x.src)tagN="사료 읽기";if(x.lv===2)tagN=icon("adv","qi")+" 심화 · "+tagN;
  if(L.retry[x.id])tagN="🔁 다시 도전 · "+tagN;
  qa.appendChild($('<div><span class="tag">'+tagN+'</span>'+(L.combo>=3?' <span class="tag" style="background:#fff4e0;color:#c2410c">🔥 '+L.combo+'연속</span>':'')+'</div>'));
- var chk=document.getElementById("chk");chk.onclick=check;
+ var chk=document.getElementById("chk");chk.onclick=check;L.hinted=0;var hb=document.getElementById("hint");if(hb){hb.onclick=useHint;if(["mcq","cloze","fill","type"].indexOf(x.t)<0)hb.style.visibility="hidden";}
  if(x.t==="fill"||x.t==="type"){if(x.t==="type"){var tp=String(x.q).split("___");qa.appendChild($('<div class="qt cloze">'+esc(tp[0])+'<span class="blank" id="blank">　？　</span>'+esc(tp[1]||"")+'</div>'));}else qa.appendChild($('<div class="qt">'+esc(x.q)+'</div>'));
   var inp=$('<input class="inp" placeholder="정답 입력" autocomplete="off" autocorrect="off" spellcheck="false">');qa.appendChild(inp);qa.appendChild($('<div class="hint">띄어쓰기·가운뎃점은 상관없어. 글자는 정확히!</div>'));
   var comp=false;inp.addEventListener("compositionstart",function(){comp=true;});inp.addEventListener("compositionend",function(){comp=false;upd();});
@@ -367,7 +371,7 @@ function check(){if(L.state!=="ask")return;var x=L.q[L.i],ok=false,ans="";
   ans=x.it.map(function(s,k){return (k+1)+". "+esc(s);}).join("<br>");}
  if(L.exam){examAnswer(x,ok,ans,x.t==="order"||x.t==="match"||x.t==="spot"||x.t==="tl");return;}
  L.state="fb";var r=rec(x.id);r.seen++;
- if(ok){play("correct");L.combo++;if(!L.retry[x.id]){L.xp+=2;r.b=Math.min(5,r.b+1);}else{r.b=Math.max(r.b,1);}r.due=dayNum(today())+IV[r.b];L.done++;}
+ if(ok){play("correct");L.combo++;evt("correct");if(["type","spot","tl"].indexOf(x.t)>=0||x.src)evt("newtype");if(!L.retry[x.id]){L.xp+=2;r.b=Math.min(5,r.b+1);}else{r.b=Math.max(r.b,1);}r.due=dayNum(today())+IV[r.b];L.done++;}
  else{play("wrong");L.combo=0;r.w++;r.b=0;r.due=dayNum(today());if(!L.practice&&!infOn()){if(S.hearts===5)S.hts=Date.now();S.hearts=Math.max(0,S.hearts-1);}
   if(!L.retry[x.id]){L.retry[x.id]=1;L.q.push(x);}else{L.done++;}}
  save();
@@ -385,14 +389,17 @@ function finish(){var perfect=Object.keys(L.retry).length===0;var gain=L.xp+10+(
  var gemGain=5+(perfect?5:0)+(L.ntype==="trophy"?20:0);S.gems=(S.gems||0)+gemGain;
  weekRoll();S.xp+=gain;S.wk.xp+=gain;if(S.daily.d!==today())S.daily={d:today(),xp:0};S.daily.xp+=gain;var up=streakUp();if(L.practice)S.hearts=Math.min(5,S.hearts+1);save();
  play("complete");syncUp();
+ var s0=st();s0.lessons=(s0.lessons||0)+1;if(perfect)s0.perfects=(s0.perfects||0)+1;if(L.uid==="wrong"||L.uid==="due"||L.ntype==="review"){s0.reviews=(s0.reviews||0)+1;evt("review");}
+ evt("lesson");if(perfect)evt("perfect");evt("xp",gain);checkBadges();if(up)milestone();
+ var shareT={title:perfect?"올킬! 💯":"레슨 완료!",lines:["⭐ +"+gain+" XP","🔥 "+S.streak+"일 연속"],mood:perfect?"cheer":"happy"};
  var acc=Math.round(L.total/(L.total+Object.keys(L.retry).length)*100);
  var h='<div class="lesson"><div class="done"><img class="mascot pop" src="img/finny_'+(perfect?"cheer":"happy")+'.png" alt="피니"><h2>'+(perfect?"올킬! 완벽해 🏆":"레슨 완료! 🎉")+'</h2><div class="bubble solo">'+pick(perfect?FIN.perfect:FIN.done)+'</div><div class="cards">'+
  '<div class="card"><div class="k" style="background:#f5a524">획득 XP</div><div class="v">+'+gain+'</div></div>'+
  '<div class="card"><div class="k" style="background:#3fb950">정확도</div><div class="v">'+acc+'%</div></div>'+
  '<div class="card"><div class="k" style="background:#3b82f6">보석</div><div class="v">💎+'+gemGain+'</div></div></div>'+
  '<div class="weekbox"><div class="small">이번 주 XP</div><div class="wv">'+S.wk.xp+' XP</div><div id="rk" class="small">'+(online()?"친구 순위 확인 중…":"로그인하면 친구와 주간 XP로 경쟁할 수 있어")+'</div></div>'+
- (up&&S.streak>1?'<p class="small" style="margin-top:10px">🔥 '+S.streak+'일 연속 학습!</p>':'')+(L.practice?'<p class="small">오답 복습 보너스: ❤️ +1</p>':'')+'</div><div class="foot"><div class="in"><button class="btn" id="hm">계속</button></div></div></div>';
- app.innerHTML="";app.appendChild($(h));document.getElementById("hm").onclick=home;L=null;markStudy();askNotifOnce();
+ (up&&S.streak>1?'<p class="small" style="margin-top:10px">🔥 '+S.streak+'일 연속 학습!</p>':'')+(L.practice?'<p class="small">오답 복습 보너스: ❤️ +1</p>':'')+'</div><div class="foot"><div class="in"><button class="btn" id="hm">계속</button><button class="linkbtn" id="shr">📸 결과 자랑하기</button></div></div></div>';
+ app.innerHTML="";app.appendChild($(h));document.getElementById("hm").onclick=home;document.getElementById("shr").onclick=function(){shareT.lines.splice(1,0,"🎯 정확도 "+acc+"%");shareCard(shareT);};L=null;markStudy();askNotifOnce();
  if(!loggedIn()&&hasServer())setTimeout(loginPrompt,700);
  if(online())pushXP().then(friendsLoad).then(function(rows){var el=document.getElementById("rk");if(!el||!rows)return;
   var rk=rows.filter(function(r){return r.status==="me"||r.status==="friend";}).sort(function(a,b){return b.xp-a.xp;});
@@ -432,20 +439,21 @@ function reportSheet(x){var sel=null;
  sh.querySelector("#rs").onclick=function(){if(!hasServer()){toast("서버 연결이 없어");return;}
   rpc("report_item",{p_token:loggedIn()?S.acc.token:null,p_target:String(x.id).slice(0,80),p_reason:sel,p_msg:(sh.querySelector("#rm").value.trim()+" ‖ "+String(x.q)).slice(0,300),p_ver:APP_VER})
   .then(function(){toast("신고 고마워! 확인하고 고칠게 🐬");sh.remove();}).catch(function(e){toast(e.message);});};}
-function setAvatar(file){var fr=new FileReader();fr.onload=function(){var im=new Image();im.onload=function(){var c=document.createElement("canvas"),n=128;c.width=n;c.height=n;var g=c.getContext("2d"),m=Math.min(im.width,im.height);
+function setAvatar(file){var fr=new FileReader();fr.onload=function(){cropSheet(fr.result,function(d){rpc("set_avatar",{p_token:S.acc.token,p_data:d}).then(function(){S.acc.avatar=d;save();toast("프로필 사진 바꿨어 📸");settings();}).catch(function(e){toast(e.message);});});};fr.readAsDataURL(file);}
+function setAvatarOld(file){var fr=new FileReader();fr.onload=function(){var im=new Image();im.onload=function(){var c=document.createElement("canvas"),n=128;c.width=n;c.height=n;var g=c.getContext("2d"),m=Math.min(im.width,im.height);
   g.fillStyle="#fff";g.fillRect(0,0,n,n);g.drawImage(im,(im.width-m)/2,(im.height-m)/2,m,m,0,0,n,n);var q=0.82,d=c.toDataURL("image/jpeg",q);while(d.length>38000&&q>0.3){q-=0.15;d=c.toDataURL("image/jpeg",q);}
   rpc("set_avatar",{p_token:S.acc.token,p_data:d}).then(function(){S.acc.avatar=d;save();toast("프로필 사진 바꿨어 📸");settings();}).catch(function(e){toast(e.message);});};im.onerror=function(){toast("사진을 못 읽었어");};im.src=fr.result;};fr.readAsDataURL(file);}
 /* 친구 스트릭 */
 function fsView(lb,friends){var box=lb.querySelector("#fsl");if(!box)return;
  rpc("fs_list",{p_token:S.acc.token}).then(function(rows){rows=rows||[];var used=rows.length;lb.querySelector("#fsn").textContent=used+" / 5";var h="";
   rows.forEach(function(r){if(r.status==="active"){var both=r.me_today&&r.other_today;
-    h+='<div class="row fs"><span class="fsc'+(r.alive?"":" off")+'">'+icon("flame","ti"+(both?"":" off"))+r.cnt+'</span>'+avHTML(r.avatar,r.name)+'<span class="nm">'+esc(r.name)+'<span class="uid">나 '+(r.me_today?"✅":"⬜")+' · 친구 '+(r.other_today?"✅":"⬜")+'</span></span>'+(!r.other_today?'<button class="mini-btn pk" data-poke2="'+r.other+'" data-n="'+esc(r.name)+'">👉</button>':'')+'</div>';}
+    h+='<div class="row fs" data-pid="'+r.other+'"><span class="fsc'+(r.alive?"":" off")+'">'+icon("flame","ti"+(both?"":" off"))+r.cnt+'</span>'+avHTML(r.avatar,r.name)+'<span class="nm">'+esc(r.name)+'<span class="uid">나 '+(r.me_today?"✅":"⬜")+' · 친구 '+(r.other_today?"✅":"⬜")+'</span></span>'+(!r.other_today?'<button class="mini-btn pk" data-poke2="'+r.other+'" data-n="'+esc(r.name)+'">👉</button>':'')+'</div>';}
    else if(r.status==="incoming")h+='<div class="row req">'+avHTML(r.avatar,r.name)+'<span class="nm">'+esc(r.name)+'<span class="uid">친구 스트릭 초대</span></span><button class="mini-btn ok" data-fsa="'+r.other+'">시작</button><button class="mini-btn" data-fsr="'+r.other+'">거절</button></div>';
    else h+='<div class="row req">'+avHTML(r.avatar,r.name)+'<span class="nm">'+esc(r.name)+'<span class="uid">수락 대기 중</span></span><button class="mini-btn" data-fsr="'+r.other+'">취소</button></div>';});
   var ids={};rows.forEach(function(r){ids[r.other]=1;});var cand=friends.filter(function(f){return !ids[f.player_id];});
   if(!rows.length)h+='<div class="small" style="padding:4px 2px 8px">둘 다 하루에 레슨 1개 이상 하면 불꽃이 이어져. 최대 5명!</div>';
   if(used<5&&cand.length)h+='<div class="fsadd">'+cand.map(function(f){return '<button class="mini-btn" data-fsi="'+f.player_id+'">🔥+ '+esc(f.name)+'</button>';}).join("")+'</div>';
-  box.innerHTML=h;
+  box.innerHTML=h;box.querySelectorAll(".row[data-pid]").forEach(function(r){r.onclick=function(e){if(e.target.closest("button"))return;profileSheet(r.getAttribute("data-pid"));};});
   box.querySelectorAll("[data-fsi]").forEach(function(b){b.onclick=function(){rpc("fs_invite",{p_token:S.acc.token,p_other:b.getAttribute("data-fsi")}).then(function(r){toast(r==="active"?"🔥 친구 스트릭 시작!":"초대를 보냈어 📨");fsView(lb,friends);}).catch(function(e){toast(e.message);});};});
   box.querySelectorAll("[data-fsa]").forEach(function(b){b.onclick=function(){rpc("fs_respond",{p_token:S.acc.token,p_other:b.getAttribute("data-fsa"),p_accept:true}).then(function(){toast("🔥 친구 스트릭 시작!");fsView(lb,friends);}).catch(function(e){toast(e.message);});};});
   box.querySelectorAll("[data-fsr]").forEach(function(b){b.onclick=function(){rpc("fs_respond",{p_token:S.acc.token,p_other:b.getAttribute("data-fsr"),p_accept:false}).then(function(){fsView(lb,friends);}).catch(function(e){toast(e.message);});};});
@@ -475,7 +483,8 @@ function examAnswer(x,ok,ans,html){var r=rec(x.id);r.seen++;if(ok){r.b=Math.min(
  setTimeout(function(){if(!L||!L.exam)return;L.i++;if(L.i>=L.q.length)examFinish();else render();},350);}
 function examFinish(){if(!L||!L.exam)return;var E=L.exam,n=L.q.length,res=E.res,c=res.filter(function(r){return r.ok;}).length,un=n-res.length,sc=Math.round(c/n*100);
  var used=Math.min(E.min*60000,Date.now()-E.t0),gain=c*2+(sc>=80?10:0),gem=sc>=80?10:sc>=60?5:0;
- weekRoll();S.xp+=gain;S.wk.xp+=gain;if(S.daily.d!==today())S.daily={d:today(),xp:0};S.daily.xp+=gain;S.gems+=gem;streakUp();save();syncUp();play("complete");L=null;
+ weekRoll();S.xp+=gain;S.wk.xp+=gain;if(S.daily.d!==today())S.daily={d:today(),xp:0};S.daily.xp+=gain;S.gems+=gem;var upx=streakUp();save();syncUp();play("complete");L=null;
+ var s1=st();s1.exams=(s1.exams||0)+1;evt("exam");evt("xp",gain);if(sc>=90)award("ex90");if(E.min===30&&res.length===n)award("ex30");checkBadges();if(upx)milestone();
  var grade=sc>=90?"완벽에 가까워 🏆":sc>=70?"좋아! 조금만 더 🔥":sc>=50?"반은 왔다 💪":"오답 정리 각이다 📒";
  var h='<div class="lesson"><div class="done" style="padding-bottom:120px"><img class="mascot pop" src="img/finny_'+(sc>=70?"cheer":sc>=50?"happy":"sad")+'.png" alt=""><h2>실전 '+sc+'점</h2><div class="bubble solo">'+grade+'</div><div class="cards">'+
  '<div class="card"><div class="k" style="background:#3fb950">정답</div><div class="v">'+c+' / '+n+'</div></div><div class="card"><div class="k" style="background:#6366f1">시간</div><div class="v">'+fmtT(used)+'</div></div><div class="card"><div class="k" style="background:#f5a524">XP</div><div class="v">+'+gain+'</div></div></div>'+
@@ -483,6 +492,132 @@ function examFinish(){if(!L||!L.exam)return;var E=L.exam,n=L.q.length,res=E.res,
  var wrong=res.filter(function(r){return !r.ok;});
  if(wrong.length){h+='<div class="lbl" style="text-align:left">❌ 틀린 문제 '+wrong.length+'개</div>';wrong.forEach(function(r){var x=r.x,qq=x.t==="tl"?"'"+x.tg+"' 위치":x.q;
   h+='<div class="exw"><div class="exq">'+(x.p?'<span class="small">[사료] </span>':'')+esc(qq)+'</div><div class="exa">정답: '+(r.html?r.ans:esc(r.ans))+'</div>'+(x.e?'<div class="small">💡 '+esc(x.e)+'</div>':'')+'</div>';});}
- h+='</div><div class="foot"><div class="in"><button class="btn" id="again">한 번 더</button><button class="btn ghost" id="hm">홈으로</button></div></div></div>';
- app.innerHTML="";app.appendChild($(h));document.getElementById("hm").onclick=home;document.getElementById("again").onclick=function(){examStart(E.units,E.min);};markStudy();askNotifOnce();if(online())pushXP().catch(function(){});}
-load();if(!loggedIn()&&!S.skipAuth)authScreen("login");else home();setTimeout(function(){checkUpdate(false);claimGrants();pollPokes();nativeSync();},1200);
+ h+='</div><div class="foot"><div class="in"><button class="btn" id="again">한 번 더</button><button class="linkbtn" id="shr">📸 점수 자랑하기</button><button class="btn ghost" id="hm">홈으로</button></div></div></div>';
+ app.innerHTML="";app.appendChild($(h));document.getElementById("hm").onclick=home;document.getElementById("again").onclick=function(){examStart(E.units,E.min);};document.getElementById("shr").onclick=function(){shareCard({title:"실전 "+sc+"점!",lines:["✅ "+c+" / "+n+" 정답","⏱ "+E.min+"분 실전 모드"],mood:sc>=70?"cheer":"happy"});};markStudy();askNotifOnce();if(online())pushXP().catch(function(){});}
+/* ===== 2.1 ===== */
+var ADMIN="huiseong0630";
+function isAdmin(){return loggedIn()&&String(S.acc.username).toLowerCase()===ADMIN;}
+function st(){if(!S.st)S.st={};return S.st;}
+/* --- 다크 모드 --- */
+function applyDark(){document.documentElement.classList.toggle("dark",!!S.dark);}
+/* --- D-day --- */
+function ddayInfo(){if(!S.dday||!S.dday.date)return null;var p=S.dday.date.split("-");var t=new Date(+p[0],p[1]-1,+p[2]);var n=new Date();n.setHours(0,0,0,0);var d=Math.round((t-n)/864e5);return {d:d,name:S.dday.name||"기말고사"};}
+function ddayHTML(){var i=ddayInfo();if(!i)return '<button class="ddbtn add" id="dd">📅 시험 날짜 정하고 D-day 띄우기</button>';
+ var lbl=i.d>0?"D-"+i.d:i.d===0?"D-DAY":"D+"+(-i.d);var tip=i.d<0?"시험 끝! 고생했어 🎉":i.d===0?"오늘이야! 피니가 응원할게 🐬":i.d<=7?"⏱ 실전 모드로 마무리하자":i.d<=21?"🔁 간격 복습 꾸준히!":"🗺️ 진도 쭉쭉";
+ return '<button class="ddbtn'+(i.d>=0&&i.d<=7?" hot":"")+'" id="dd"><span class="ddl">'+lbl+'</span><span class="ddn">'+esc(i.name)+'<br><small>'+tip+'</small></span></button>';}
+function ddaySheet(){var cur=S.dday||{};var sh=$('<div class="sheet"><div class="sh-in"><div class="qt">📅 시험 D-day</div><div class="lbl">이름</div><input class="inp" id="dn" maxlength="14" value="'+esc(cur.name||"한국사2 기말")+'"><div class="lbl">날짜</div><input class="inp" id="dt" type="date" value="'+esc(cur.date||"")+'">'+
+ '<button class="btn" id="ok">저장</button>'+(cur.date?'<button class="btn ghost" id="rm">D-day 지우기</button>':'')+'<button class="linkbtn" id="cx">닫기</button></div></div>');
+ document.body.appendChild(sh);sh.querySelector("#cx").onclick=function(){sh.remove();};
+ sh.querySelector("#ok").onclick=function(){var d=sh.querySelector("#dt").value;if(!/^\d{4}-\d{2}-\d{2}$/.test(d)){toast("날짜를 골라줘");return;}S.dday={name:sh.querySelector("#dn").value.trim()||"시험",date:d};save();syncUp();sh.remove();refresh();};
+ var rm=sh.querySelector("#rm");if(rm)rm.onclick=function(){S.dday=null;save();syncUp();sh.remove();refresh();};}
+/* --- 단원 숙련도 --- */
+var LV_T=[0,0.15,0.35,0.55,0.75,0.92];
+function mastery(uid){var it=BANK.filter(function(x){return x.u===uid;});if(!it.length)return {lv:0,pct:0};var m=0;it.forEach(function(x){var r=S.items[x.id];if(r&&r.b>=2)m++;});var p=m/it.length,lv=0;for(var i=0;i<LV_T.length;i++)if(p>=LV_T[i]&&(i>0||m>0))lv=i;return {lv:lv,pct:Math.round(p*100)};}
+function lvHTML(uid){var m=mastery(uid);return '<span class="lvb">'+icon("medal","ti")+'Lv.'+m.lv+' <small>'+m.pct+'%</small></span>';}
+/* --- 오답노트 --- */
+function wrongNote(filter){filter=filter||"all";TAB="learn";
+ var units=course().units,items=BANK.filter(function(x){var r=S.items[x.id];return UNIT_OF[x.u]===S.course&&r&&r.w>0;}).sort(function(a,b){return (S.items[b.id].w-S.items[a.id].w);});
+ var shown=filter==="all"?items:items.filter(function(x){return x.u===filter;});
+ var h=topbar()+'<div class="home"><div class="pagehd"><button class="back" id="bk">←</button><b>📒 오답노트</b><span class="small">'+items.length+'문제</span></div>'+
+ '<div class="chips" id="wf"><button class="cchip2'+(filter==="all"?" sel":"")+'" data-f="all">전체</button>'+units.filter(function(u){return items.some(function(x){return x.u===u.id;});}).map(function(u){return '<button class="cchip2'+(filter===u.id?" sel":"")+'" data-f="'+u.id+'">'+esc(u.name.replace(/^주제 /,"").split(" · ")[0])+'</button>';}).join("")+'</div>';
+ if(!shown.length)h+='<div class="goal small">틀린 문제가 없어! 깔끔 그 자체 ✨</div>';
+ shown.slice(0,80).forEach(function(x){var r=S.items[x.id];h+='<div class="wn"><div class="wnq">'+(x.p?'<div class="srcbox sm">'+esc(x.p)+'</div>':'')+esc(qText(x))+'</div><div class="wna">정답: <b>'+esc(ansText(x))+'</b></div>'+(x.e?'<div class="small">💡 '+esc(x.e)+'</div>':'')+'<div class="wnm">❌ '+r.w+'번 틀림'+(r.b>=2?' · ✅ 지금은 외움':'')+'</div></div>';});
+ h+='<button class="btn" id="wr" style="margin-top:6px">'+icon("review","ti")+' 오답만 다시 풀기</button></div>';
+ var el=mount(h);el.querySelector("#bk").onclick=home;el.querySelector("#wr").onclick=function(){start("wrong");};
+ el.querySelectorAll("#wf .cchip2").forEach(function(b){b.onclick=function(){wrongNote(b.getAttribute("data-f"));};});}
+function qText(x){if(x.t==="tl")return "'"+x.tg+"'의 위치 · "+x.ev.join(" → ");if(x.t==="spot")return "틀린 곳: "+x.q;if(x.t==="match")return x.q;return x.q;}
+function ansText(x){if(x.t==="mcq")return x.o[x.a];if(x.t==="ox")return x.a?"O":"X";if(x.t==="order")return x.it.join(" → ");if(x.t==="match")return x.pairs.map(function(p){return p[0]+"="+p[1];}).join(", ");if(x.t==="spot")return x.tk[x.w]+" → "+x.fix;if(x.t==="tl"){var e=x.ev.slice();e.splice(x.pos,0,"["+x.tg+"]");return e.join(" → ");}return x.a;}
+/* --- 함정 카드 --- */
+function trapCards(i){i=i||0;var list=TRAPS.filter(function(t){return UNIT_OF[t.u]===S.course;});if(!list.length){toast("이 과목은 아직 함정 카드가 없어");return;}
+ i=(i+list.length)%list.length;var c=list[i];if(!S.trapSeen)S.trapSeen={};S.trapSeen[i]=1;save();if(Object.keys(S.trapSeen).length>=list.length)award("traps");
+ var un=(course().units.filter(function(u){return u.id===c.u;})[0]||{}).name||"";
+ var h=topbar()+'<div class="home"><div class="pagehd"><button class="back" id="bk">←</button><b>🪤 함정 카드</b><span class="small">'+(i+1)+' / '+list.length+'</span></div>'+
+ '<div class="trap"><div class="small">'+esc(un)+'</div><div class="trt">'+esc(c.t)+'</div><div class="trvs"><div class="trs a"><b>'+esc(c.a[0])+'</b><span>'+esc(c.a[1])+'</span></div><div class="vs">VS</div><div class="trs b"><b>'+esc(c.b[0])+'</b><span>'+esc(c.b[1])+'</span></div></div>'+
+ '<div class="trk" id="trk">👆 눌러서 외우는 법 보기</div></div><div class="trnav"><button class="btn ghost" id="pv">← 이전</button><button class="btn" id="nx">다음 →</button></div></div>';
+ var el=mount(h);el.querySelector("#bk").onclick=home;el.querySelector("#pv").onclick=function(){trapCards(i-1);};el.querySelector("#nx").onclick=function(){trapCards(i+1);};
+ var k=el.querySelector("#trk");k.onclick=function(){k.innerHTML="🔑 "+esc(c.k);k.classList.add("on");};}
+/* --- 일일 퀘스트 --- */
+var QPOOL=[{id:"l2",t:"레슨 2개 끝내기",n:2,ev:"lesson"},{id:"pf",t:"올킬 1번 하기",n:1,ev:"perfect"},{id:"xp40",t:"XP 40 모으기",n:40,ev:"xp"},{id:"ex",t:"실전 모드 1판",n:1,ev:"exam"},{id:"c15",t:"문제 15개 맞히기",n:15,ev:"correct"},{id:"rv",t:"간격·오답 복습 1번",n:1,ev:"review"},{id:"nt",t:"새 유형 문제 5개 맞히기",n:5,ev:"newtype"}];
+function quests(){var t=today();if(!S.dq||S.dq.d!==t){var h=0;for(var i=0;i<t.length;i++)h=(h*31+t.charCodeAt(i))>>>0;var p=QPOOL.slice(),pick=[];while(pick.length<3){var k=h%p.length;pick.push(p.splice(k,1)[0].id);h=Math.floor(h/7)+13;}S.dq={d:t,q:pick,p:{},done:{},all:0};}return S.dq;}
+function qdef(id){return QPOOL.filter(function(q){return q.id===id;})[0];}
+function evt(ev,n){var dq=quests();n=n||1;var got=[];dq.q.forEach(function(id){var q=qdef(id);if(q.ev!==ev||dq.done[id])return;dq.p[id]=(dq.p[id]||0)+n;if(dq.p[id]>=q.n){dq.done[id]=1;S.gems+=10;got.push(q.t);}});
+ if(got.length){var all=dq.q.every(function(id){return dq.done[id];});var msg="✅ 퀘스트 완료: "+got[0]+" 💎+10";if(all&&!dq.all){dq.all=1;S.gems+=20;msg+=" · 🎉 오늘 퀘스트 올클 💎+20";st().qdays=(st().qdays||0)+1;if(st().qdays>=7)award("quest7");}setTimeout(function(){toast(msg);},1200);}
+ save();}
+function questHTML(){var dq=quests();var h='<div class="quest"><div class="qh"><b>🎯 오늘의 퀘스트</b><span class="small">하나당 💎10 · 올클 💎+20</span></div>';
+ dq.q.forEach(function(id){var q=qdef(id),p=Math.min(q.n,dq.p[id]||0),ok=dq.done[id];h+='<div class="qi'+(ok?" ok":"")+'"><span>'+(ok?"✅":"⬜")+' '+q.t+'</span><span class="qbar"><i style="width:'+Math.round(p/q.n*100)+'%"></i></span><span class="small">'+p+'/'+q.n+'</span></div>';});
+ return h+'</div>';}
+/* --- 배지 --- */
+var BADGES=[{id:"first",ic:"🐣",n:"첫 레슨",d:"레슨 1개 완료"},{id:"pf1",ic:"💯",n:"첫 올킬",d:"한 번도 안 틀리고 레슨 끝"},{id:"pf10",ic:"🏅",n:"올킬 장인",d:"올킬 10번"},{id:"s3",ic:"🔥",n:"불씨",d:"3일 연속"},{id:"s7",ic:"🔥",n:"일주일 불꽃",d:"7일 연속"},{id:"s30",ic:"☄️",n:"한 달 불꽃",d:"30일 연속"},{id:"ex90",ic:"🎯",n:"실전 강자",d:"실전 모드 90점 이상"},{id:"ex30",ic:"⏱",n:"마라토너",d:"30분 실전 끝까지"},{id:"xp1k",ic:"⭐",n:"XP 1000",d:"누적 1000 XP"},{id:"xp5k",ic:"🌟",n:"XP 5000",d:"누적 5000 XP"},{id:"rv5",ic:"🔁",n:"복습러",d:"복습 5번 완료"},{id:"traps",ic:"🪤",n:"함정 감별사",d:"함정 카드 전부 보기"},{id:"lv5",ic:"👑",n:"단원 마스터",d:"단원 하나 Lv.5"},{id:"quest7",ic:"📅",n:"퀘스트 개근",d:"퀘스트 올클 7번"},{id:"owl",ic:"🦉",n:"올빼미",d:"밤 11시 이후 공부"},{id:"bird",ic:"🐦",n:"아침형",d:"아침 7시 전 공부"}];
+function award(id){if(!S.badges)S.badges={};if(S.badges[id])return;S.badges[id]=today();save();syncUp();var b=BADGES.filter(function(x){return x.id===id;})[0];if(b)setTimeout(function(){play("complete");toast("🏆 배지 획득! "+b.ic+" "+b.n);},2200);}
+function checkBadges(){var s=st(),hr=new Date().getHours();if(s.lessons>=1)award("first");if(s.perfects>=1)award("pf1");if(s.perfects>=10)award("pf10");if(S.streak>=3)award("s3");if(S.streak>=7)award("s7");if(S.streak>=30)award("s30");
+ if(S.xp>=1000)award("xp1k");if(S.xp>=5000)award("xp5k");if((s.reviews||0)>=5)award("rv5");if(hr>=23)award("owl");if(hr<7&&hr>=4)award("bird");
+ if(course().units.some(function(u){return mastery(u.id).lv>=5;}))award("lv5");}
+function badgeGrid(bs){bs=bs||{};return '<div class="bgrid">'+BADGES.map(function(b){var on=!!bs[b.id];return '<div class="bdg'+(on?" on":"")+'"><div class="bic">'+(on?b.ic:"🔒")+'</div><div class="bn">'+b.n+'</div><div class="bd">'+b.d+'</div></div>';}).join("")+'</div>';}
+function badgeSheet(){var n=Object.keys(S.badges||{}).length;var sh=$('<div class="sheet"><div class="sh-in"><div class="qt">🏆 내 배지 '+n+' / '+BADGES.length+'</div>'+badgeGrid(S.badges)+'<button class="btn ghost" id="cx">닫기</button></div></div>');document.body.appendChild(sh);sh.querySelector("#cx").onclick=function(){sh.remove();};}
+/* --- 스트릭 마일스톤 --- */
+var MS={3:{g:30},7:{g:70,fz:1},14:{g:100},30:{g:200,fz:1},50:{g:300},100:{g:500,fz:2}};
+function milestone(){var m=MS[S.streak];if(!m)return;if(!S.ms)S.ms={};if(S.ms[S.streak])return;S.ms[S.streak]=today();S.gems+=m.g;if(m.fz)S.freeze=Math.min(2,(S.freeze||0)+m.fz);save();syncUp();
+ setTimeout(function(){var sh=$('<div class="sheet"><div class="sh-in" style="text-align:center"><div class="msn pop">🔥 '+S.streak+'</div><img class="mascot pop" src="img/finny_cheer.png" alt=""><div class="nct" style="color:#ea580c">'+S.streak+'일 연속 달성!</div><div class="bubble solo">대박… '+S.streak+'일 동안 하루도 안 빠졌어. 피니가 선물 줄게 🎁</div><div class="nct">'+icon("gem","ti")+'+'+m.g+(m.fz?' · '+icon("freeze","ti")+' 프리즈 +'+m.fz:'')+'</div><button class="btn" id="sh2">자랑하기</button><button class="btn ghost" id="cx">좋아!</button></div></div>');
+  document.body.appendChild(sh);play("complete");sh.querySelector("#cx").onclick=function(){sh.remove();};sh.querySelector("#sh2").onclick=function(){sh.remove();shareCard({title:S.streak+"일 연속 학습!",lines:["🔥 "+S.streak+"일 동안 매일 공부","⭐ 누적 "+S.xp+" XP"],mood:"cheer"});};},1500);}
+/* --- 공유 이미지 --- */
+function shareCard(o){var c=document.createElement("canvas");c.width=1080;c.height=1350;var g=c.getContext("2d");var gr=g.createLinearGradient(0,0,0,1350);gr.addColorStop(0,"#3B8CFF");gr.addColorStop(1,"#6366F1");g.fillStyle=gr;g.fillRect(0,0,1080,1350);
+ g.fillStyle="rgba(255,255,255,.12)";for(var i=0;i<14;i++){g.beginPath();g.arc((i*173)%1080,(i*311)%1350,40+(i*37)%90,0,7);g.fill();}
+ function rr(x,y,w,h,r){g.beginPath();g.moveTo(x+r,y);g.arcTo(x+w,y,x+w,y+h,r);g.arcTo(x+w,y+h,x,y+h,r);g.arcTo(x,y+h,x,y,r);g.arcTo(x,y,x+w,y,r);g.closePath();}
+ g.fillStyle="#fff";rr(80,520,920,640,48);g.fill();
+ if(o._noimg){g.font="260px sans-serif";g.textAlign="center";g.fillText("🐬",540,420);fin();}else{var im=new Image();im.onload=function(){g.drawImage(im,340,120,400,400);fin();};im.onerror=fin;im.src="img/finny_"+(o.mood||"cheer")+".png";}
+ function fin(){g.textAlign="center";g.fillStyle="#1f2328";g.font="900 84px sans-serif";g.fillText(o.title,540,660);g.font="700 54px sans-serif";g.fillStyle="#374151";(o.lines||[]).forEach(function(l,k){g.fillText(l,540,790+k*90);});
+  g.fillStyle="#fff";g.font="900 64px sans-serif";g.fillText("내신돌고래 🐬",540,1240);g.font="600 40px sans-serif";g.fillText("naesindolphin.kro.kr",540,1300);
+  var d;try{d=c.toDataURL("image/png");}catch(e){if(!o._noimg){o._noimg=1;shareCard(o);}return;}
+  try{if(window.Store&&Store.shareImage&&Store.shareImage(d.split(",")[1]))return;}catch(e){}
+  c.toBlob(function(b){var f=new File([b],"naesin-dolphin.png",{type:"image/png"});if(navigator.canShare&&navigator.canShare({files:[f]})){navigator.share({files:[f],title:"내신돌고래"}).catch(function(){});return;}
+   var sh=$('<div class="sheet"><div class="sh-in" style="text-align:center"><div class="qt">📸 길게 눌러서 저장/공유</div><img src="'+d+'" style="width:100%;border-radius:16px"><button class="btn ghost" id="cx">닫기</button></div></div>');document.body.appendChild(sh);sh.querySelector("#cx").onclick=function(){sh.remove();};},"image/png");}}
+/* --- 힌트 --- */
+function useHint(){if(!L||L.state!=="ask"||L.exam)return;var x=L.q[L.i];if(L.hinted){toast("힌트는 문제당 한 번!");return;}if(S.gems<10){toast("보석이 부족해 💎");return;}
+ if(x.t==="mcq"){var bs=[].slice.call(document.querySelectorAll(".opt")).filter(function(b){return b.textContent!==x.o[x.a]&&!b.disabled;});var b=bs[Math.floor(Math.random()*bs.length)];if(!b)return;b.disabled=true;b.classList.add("gone");if(b.classList.contains("sel")){b.classList.remove("sel");L.sel=null;document.getElementById("chk").disabled=true;}}
+ else if(x.t==="cloze"){var cs=[].slice.call(document.querySelectorAll(".cchip2")).filter(function(b){return b.textContent!==x.a&&!b.disabled;});var c2=cs[Math.floor(Math.random()*cs.length)];if(!c2)return;c2.disabled=true;c2.classList.add("gone");}
+ else if(x.t==="fill"||x.t==="type"){L.inp.placeholder="첫 글자: "+String(x.a).charAt(0)+"…";toast("💡 첫 글자는 '"+String(x.a).charAt(0)+"'");}
+ else if(x.t==="ox"){toast("O/X는 힌트가 없어!");return;}
+ else{toast("이 유형은 힌트가 없어");return;}
+ L.hinted=1;S.gems-=10;save();var hb=document.getElementById("hint");if(hb)hb.disabled=true;}
+/* --- 사진 크롭 --- */
+function cropSheet(src,done){var im=new Image();im.onload=function(){var V=280,sc0=V/Math.min(im.width,im.height),z=1,ox=0,oy=0;
+ var sh=$('<div class="sheet"><div class="sh-in" style="align-items:center"><div class="qt">✂️ 사진 맞추기</div><div class="small">드래그로 위치 · 슬라이더로 확대</div><div class="cropw"><canvas id="cv" width="'+V+'" height="'+V+'"></canvas><div class="cropmask"></div></div><input type="range" id="zm" min="1" max="4" step="0.01" value="1" style="width:260px"><button class="btn" id="ok">이걸로 할래</button><button class="btn ghost" id="cx">취소</button></div></div>');
+ document.body.appendChild(sh);var cv=sh.querySelector("#cv"),g=cv.getContext("2d");
+ function clamp(){var s=sc0*z,w=im.width*s,h=im.height*s;ox=Math.min(0,Math.max(V-w,ox));oy=Math.min(0,Math.max(V-h,oy));}
+ function draw(){clamp();var s=sc0*z;g.fillStyle="#fff";g.fillRect(0,0,V,V);g.drawImage(im,ox,oy,im.width*s,im.height*s);}
+ ox=(V-im.width*sc0)/2;oy=(V-im.height*sc0)/2;draw();
+ var drag=null;cv.addEventListener("pointerdown",function(e){drag={x:e.clientX,y:e.clientY,ox:ox,oy:oy};cv.setPointerCapture(e.pointerId);});
+ cv.addEventListener("pointermove",function(e){if(!drag)return;ox=drag.ox+e.clientX-drag.x;oy=drag.oy+e.clientY-drag.y;draw();});
+ cv.addEventListener("pointerup",function(){drag=null;});
+ sh.querySelector("#zm").oninput=function(){var nz=+this.value,c=V/2,s0=sc0*z,s1=sc0*nz;ox=c-(c-ox)*s1/s0;oy=c-(c-oy)*s1/s0;z=nz;draw();};
+ sh.querySelector("#cx").onclick=function(){sh.remove();};
+ sh.querySelector("#ok").onclick=function(){var o=document.createElement("canvas");o.width=128;o.height=128;o.getContext("2d").drawImage(cv,0,0,V,V,0,0,128,128);var q=0.85,d=o.toDataURL("image/jpeg",q);while(d.length>38000&&q>0.3){q-=0.15;d=o.toDataURL("image/jpeg",q);}sh.remove();done(d);};};
+ im.onerror=function(){toast("사진을 못 읽었어");};im.src=src;}
+/* --- 친구 프로필 --- */
+function profileSheet(pid){var sh=$('<div class="sheet"><div class="sh-in" style="text-align:center"><div class="small" style="padding:30px">불러오는 중…</div></div></div>');document.body.appendChild(sh);sh.onclick=function(e){if(e.target===sh)sh.remove();};
+ rpc("get_profile",{p_token:S.acc.token,p_other:pid}).then(function(p){var live=p.last===today()||p.last===(function(){var y=new Date();y.setDate(y.getDate()-1);return fmtDay(y);})();var stk=live?p.streak:0;
+  sh.querySelector(".sh-in").innerHTML='<div class="pfh">'+avHTML(p.avatar,p.name,"xl")+'<div class="nct" style="color:var(--ink)">'+esc(p.name)+'</div><div class="small">@'+esc(p.username)+' · '+esc(p.since)+' 가입</div></div>'+
+  '<div class="cards"><div class="card"><div class="k" style="background:#f97316">스트릭</div><div class="v">🔥'+stk+'</div></div><div class="card"><div class="k" style="background:#f5a524">총 XP</div><div class="v">'+p.xp+'</div></div><div class="card"><div class="k" style="background:#3fb950">공부한 날</div><div class="v">'+p.days+'</div></div></div>'+
+  (p.fs?'<div class="goal small">🔥 우리 친구 스트릭 <b>'+p.fs+'일</b></div>':'')+'<div class="lbl" style="text-align:left">🏆 배지 '+Object.keys(p.badges||{}).length+' / '+BADGES.length+'</div>'+badgeGrid(p.badges)+
+  (pid!==S.acc.id?'<button class="btn blue" id="pk">👉 찌르기</button>':'')+'<button class="btn ghost" id="cx">닫기</button>';
+  sh.querySelector("#cx").onclick=function(){sh.remove();};var pk=sh.querySelector("#pk");if(pk)pk.onclick=function(){rpc("poke",{p_token:S.acc.token,p_to:pid}).then(function(){toast("👉 "+p.name+"를 찔렀어!");pk.disabled=true;}).catch(function(e){toast(e.message);});};})
+ .catch(function(e){sh.querySelector(".sh-in").innerHTML='<div class="goal">'+esc(e.message)+'</div><button class="btn ghost" id="cx">닫기</button>';sh.querySelector("#cx").onclick=function(){sh.remove();};});}
+/* --- 공지 --- */
+function checkNotice(){if(!hasServer())return;rpc("app_notice",{}).then(function(n){if(!n||!n.id||S.noticeSeen===n.id||L)return;
+ var sh=$('<div class="sheet"><div class="sh-in" style="text-align:center"><img class="mascot pop" src="img/finny_wave.png" alt=""><div class="small">📢 공지</div><div class="nct" style="color:var(--ink)">'+esc(n.title)+'</div>'+(n.body?'<div class="bubble solo" style="text-align:left;white-space:pre-wrap">'+esc(n.body)+'</div>':'')+'<button class="btn" id="cx">확인</button></div></div>');
+ document.body.appendChild(sh);sh.querySelector("#cx").onclick=function(){S.noticeSeen=n.id;save();sh.remove();};}).catch(function(){});}
+/* --- 관리자 --- */
+function adminPage(tab){tab=tab||"rep";if(!isAdmin())return;
+ var h=topbar()+'<div class="home"><div class="pagehd"><button class="back" id="bk">←</button><b>🛠 관리자</b><span class="small" id="ast"></span></div><div class="seg"><button data-a="rep" class="'+(tab==="rep"?"on":"")+'">🚩 신고</button><button data-a="gem" class="'+(tab==="gem"?"on":"")+'">💎 지급</button><button data-a="not" class="'+(tab==="not"?"on":"")+'">📢 공지</button></div><div id="ab"></div></div>';
+ var el=mount(h),ab=el.querySelector("#ab");el.querySelector("#bk").onclick=settings;el.querySelectorAll("[data-a]").forEach(function(b){b.onclick=function(){adminPage(b.getAttribute("data-a"));};});
+ rpc("admin_stats",{p_token:S.acc.token}).then(function(s){el.querySelector("#ast").textContent="가입 "+s.accounts+" · 오늘 "+s.today+" · 7일 "+s.week;}).catch(function(e){toast(e.message);});
+ if(tab==="rep"){ab.innerHTML='<div class="small" style="padding:10px">불러오는 중…</div>';rpc("admin_reports",{p_token:S.acc.token}).then(function(rows){rows=rows||[];
+   ab.innerHTML=rows.length?rows.map(function(r){return '<div class="wn"><div class="wnm">'+esc(r.reason)+' · @'+esc(r.who)+' · v'+esc(r.app_ver)+' · '+esc(String(r.at).slice(5,16).replace("T"," "))+'</div><div class="wnq">'+esc(r.msg)+'</div><div class="small">'+esc(r.target)+'</div><button class="mini-btn ok" data-res="'+r.id+'">처리 완료</button></div>';}).join(""):'<div class="goal small">새 신고 없음 👍</div>';
+   ab.querySelectorAll("[data-res]").forEach(function(b){b.onclick=function(){rpc("admin_resolve",{p_token:S.acc.token,p_id:+b.getAttribute("data-res")}).then(function(){adminPage("rep");}).catch(function(e){toast(e.message);});};});}).catch(function(e){ab.innerHTML='<div class="goal">'+esc(e.message)+'</div>';});}
+ else if(tab==="gem"){ab.innerHTML='<div class="goal"><div class="lbl">아이디</div><input class="inp" id="gu" autocapitalize="off"><div class="lbl">보석 개수</div><input class="inp" id="gn" type="number" value="100"><div class="lbl">메모 (받는 사람한테 보임)</div><input class="inp" id="gm" maxlength="40" placeholder="예: 이벤트 보상"><button class="btn" id="gs" style="margin-top:10px">지급하기</button><div class="small" style="margin-top:6px">받는 사람이 앱을 켜면 들어가.</div></div>';
+  ab.querySelector("#gs").onclick=function(){var u=ab.querySelector("#gu").value.trim().replace(/^@/,""),n=+ab.querySelector("#gn").value;if(!u||!(n>0)){toast("아이디랑 개수 확인!");return;}
+   rpc("admin_grant",{p_token:S.acc.token,p_username:u,p_gems:n,p_note:ab.querySelector("#gm").value.trim()}).then(function(){toast("💎"+n+" → @"+u+" 지급 완료");}).catch(function(e){toast(e.message);});};}
+ else{ab.innerHTML='<div class="goal"><div class="lbl">제목</div><input class="inp" id="nt" maxlength="40"><div class="lbl">내용</div><textarea class="inp" id="nb" rows="5" maxlength="500"></textarea><button class="btn" id="ns" style="margin-top:10px">공지 올리기</button><button class="btn ghost" id="nr">공지 내리기</button><div class="small" style="margin-top:6px">앱 켤 때 한 번씩 떠. 새로 올리면 다시 떠.</div></div>';
+  ab.querySelector("#ns").onclick=function(){var t=ab.querySelector("#nt").value.trim();if(!t){toast("제목을 넣어줘");return;}rpc("admin_notice",{p_token:S.acc.token,p_title:t,p_body:ab.querySelector("#nb").value}).then(function(){toast("📢 공지 올렸어");}).catch(function(e){toast(e.message);});};
+  ab.querySelector("#nr").onclick=function(){rpc("admin_notice",{p_token:S.acc.token,p_title:"",p_body:""}).then(function(){toast("공지 내렸어");}).catch(function(e){toast(e.message);});};}}
+load();applyDark();if(!loggedIn()&&!S.skipAuth)authScreen("login");else home();setTimeout(function(){checkUpdate(false);claimGrants();pollPokes();nativeSync();checkNotice();checkBadges();},1200);
