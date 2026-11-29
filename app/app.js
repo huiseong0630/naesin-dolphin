@@ -1,5 +1,5 @@
 /* ===== 내신돌고래 ===== */
-var APP_VER="2.3.1";
+var APP_VER="2.4.0";
 function icon(n,cls){return '<img class="ico '+(cls||"")+'" src="img/ic/'+n+'.png" alt="">';}
 BANK.forEach(function(x){x.id=x.u+"|"+x.q+(x.p?"|"+x.p.slice(0,16):"");});
 var SOON={};COURSES.forEach(function(c){if(c.soon)c.units.forEach(function(u){SOON[u.id]=1;});});
@@ -595,11 +595,11 @@ function questHTML(){var dq=quests();var h='<div class="quest"><div class="qh"><
  return h+'</div>';}
 /* --- 배지 --- */
 var BADGES=[{id:"first",ic:"🐣",n:"첫 레슨",d:"레슨 1개 완료"},{id:"pf1",ic:"💯",n:"첫 올킬",d:"한 번도 안 틀리고 레슨 끝"},{id:"pf10",ic:"🏅",n:"올킬 장인",d:"올킬 10번"},{id:"s3",ic:"🔥",n:"불씨",d:"3일 연속"},{id:"s7",ic:"🔥",n:"일주일 불꽃",d:"7일 연속"},{id:"s30",ic:"☄️",n:"한 달 불꽃",d:"30일 연속"},{id:"ex90",ic:"🎯",n:"실전 강자",d:"실전 모드 90점 이상"},{id:"ex30",ic:"⏱",n:"마라토너",d:"30분 실전 끝까지"},{id:"xp1k",ic:"⭐",n:"XP 1000",d:"누적 1000 XP"},{id:"xp5k",ic:"🌟",n:"XP 5000",d:"누적 5000 XP"},{id:"rv5",ic:"🔁",n:"복습러",d:"복습 5번 완료"},{id:"traps",ic:"🪤",n:"함정 감별사",d:"함정 카드 전부 보기"},{id:"lv5",ic:"👑",n:"단원 마스터",d:"단원 하나 Lv.5"},{id:"quest7",ic:"📅",n:"퀘스트 개근",d:"퀘스트 올클 7번"},{id:"owl",ic:"🦉",n:"올빼미",d:"밤 11시 이후 공부"},{id:"bird",ic:"🐦",n:"아침형",d:"아침 7시 전 공부"}];
-function award(id){if(!S.badges)S.badges={};if(S.badges[id])return;S.badges[id]=today();save();syncUp();var b=BADGES.filter(function(x){return x.id===id;})[0];if(b)setTimeout(function(){play("complete");toast("🏆 배지 획득! "+b.ic+" "+b.n);},2200);}
+function award(id){if(!S.badges)S.badges={};if(S.badges[id])return;S.badges[id]=today();save();syncUp();var b=BADGES.filter(function(x){return x.id===id;})[0];if(b)setTimeout(function(){whenFree(function(){play("complete");var sh=$('<div class="sheet"><div class="sh-in" style="text-align:center"><div class="small">🏆 새 배지 획득!</div><img class="bgot pop" src="img/bd/'+b.id+'.png" alt=""><div class="nct" style="color:var(--ink)">'+b.n+'</div><div class="small">'+b.d+'</div><button class="btn" style="margin-top:14px">좋아!</button></div></div>');document.body.appendChild(sh);sh.querySelector(".btn").onclick=function(){sh.remove();};});},2200);}
 function checkBadges(){var s=st(),hr=new Date().getHours();if(s.lessons>=1)award("first");if(s.perfects>=1)award("pf1");if(s.perfects>=10)award("pf10");if(S.streak>=3)award("s3");if(S.streak>=7)award("s7");if(S.streak>=30)award("s30");
  if(S.xp>=1000)award("xp1k");if(S.xp>=5000)award("xp5k");if((s.reviews||0)>=5)award("rv5");if(hr>=23)award("owl");if(hr<7&&hr>=4)award("bird");
  if(course().units.some(function(u){return mastery(u.id).lv>=5;}))award("lv5");}
-function badgeGrid(bs){bs=bs||{};return '<div class="bgrid">'+BADGES.map(function(b){var on=!!bs[b.id];return '<div class="bdg'+(on?" on":"")+'"><div class="bic">'+(on?b.ic:"🔒")+'</div><div class="bn">'+b.n+'</div><div class="bd">'+b.d+'</div></div>';}).join("")+'</div>';}
+function badgeGrid(bs){bs=bs||{};return '<div class="bgrid">'+BADGES.map(function(b){var on=!!bs[b.id];return '<div class="bdg'+(on?" on":"")+'"><img class="bimg" src="img/bd/'+b.id+'.png" alt="'+b.ic+'"><div class="bn">'+b.n+'</div><div class="bd">'+b.d+'</div></div>';}).join("")+'</div>';}
 function myProfile(){TAB="me";var bs=S.badges||{},nb=Object.keys(bs).length,name=loggedIn()?S.acc.name:"게스트";
  var h=topbar()+'<div class="home"><div class="pfcard">'+(loggedIn()?avHTML(S.acc.avatar,S.acc.name,"xl"):'<img class="mascot" src="img/finny_wave.png" alt="" style="width:88px;height:88px">')+
  '<div class="nct" style="color:var(--ink)">'+esc(name)+'</div><div class="small">'+(loggedIn()?'@'+esc(S.acc.username):'로그인하면 친구들이 내 프로필을 볼 수 있어')+'</div></div>'+
@@ -685,4 +685,5 @@ function adminPage(tab){tab=tab||"rep";if(!isAdmin())return;
  else{ab.innerHTML='<div class="goal"><div class="lbl">제목</div><input class="inp" id="nt" maxlength="40"><div class="lbl">내용</div><textarea class="inp" id="nb" rows="5" maxlength="500"></textarea><button class="btn" id="ns" style="margin-top:10px">공지 올리기</button><button class="btn ghost" id="nr">공지 내리기</button><div class="small" style="margin-top:6px">앱 켤 때 한 번씩 떠. 새로 올리면 다시 떠.</div></div>';
   ab.querySelector("#ns").onclick=function(){var t=ab.querySelector("#nt").value.trim();if(!t){toast("제목을 넣어줘");return;}rpc("admin_notice",{p_token:S.acc.token,p_title:t,p_body:ab.querySelector("#nb").value}).then(function(){toast("📢 공지 올렸어");}).catch(function(e){toast(e.message);});};
   ab.querySelector("#nr").onclick=function(){rpc("admin_notice",{p_token:S.acc.token,p_title:"",p_body:""}).then(function(){toast("공지 내렸어");}).catch(function(e){toast(e.message);});};}}
+setTimeout(function(){if(window.hideSplash)hideSplash();},Math.max(0,1500-(Date.now()-(window.SPLASH_T0||0))));
 load();applyDark();if(!loggedIn()&&!S.skipAuth)authScreen("login");else home();setTimeout(function(){checkUpdate(false);claimGrants();pollPokes();nativeSync();checkNotice();checkBadges();},1200);
