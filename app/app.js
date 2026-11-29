@@ -1,5 +1,5 @@
 /* ===== 내신돌고래 ===== */
-var APP_VER="2.1.2";
+var APP_VER="2.2.0";
 function icon(n,cls){return '<img class="ico '+(cls||"")+'" src="img/ic/'+n+'.png" alt="">';}
 BANK.forEach(function(x){x.id=x.u+"|"+x.q+(x.p?"|"+x.p.slice(0,16):"");});
 var SOON={};COURSES.forEach(function(c){if(c.soon)c.units.forEach(function(u){SOON[u.id]=1;});});
@@ -298,7 +298,7 @@ function settings(){TAB="set";
  '<div class="goal" style="display:flex;justify-content:space-between;align-items:center"><b>🌙 다크 모드</b><button class="btn '+(S.dark?"":"ghost")+'" id="drk" style="width:auto;padding:8px 18px;margin:0">'+(S.dark?"켜짐":"꺼짐")+'</button></div>'+
  '<button class="btn ghost" id="bdg">🏆 내 배지 ('+Object.keys(S.badges||{}).length+'/'+BADGES.length+')</button><button class="btn ghost" id="ddb">📅 시험 D-day 설정</button>'+(isAdmin()?'<button class="btn blue" id="adm">🛠 관리자</button>':'')+
  '<button class="btn ghost" id="upd">🔔 업데이트 확인</button><button class="linkbtn" id="srv">서버 설정 ('+(hasServer()?"연결됨":"미설정")+')</button>'+
- '<div class="small" style="margin-top:8px">총 XP ⭐ '+S.xp+' · 총 '+BANK.length+'문제 · 버전 '+APP_VER+'</div><div class="small" style="margin-top:4px">📌 통합사회·통합과학·영어는 업데이트 예정</div></div>';
+ '<div class="small" style="margin-top:8px">총 XP ⭐ '+S.xp+' · 총 '+BANK.length+'문제 · 버전 '+APP_VER+'</div><div class="small" style="margin-top:4px">📌 통합과학·영어는 업데이트 예정</div></div>';
  var el=mount(h);
  el.querySelector("#snd").onclick=function(){S.sound=!S.sound;save();if(S.sound)play("correct");settings();};
  el.querySelector("#srv").onclick=function(){serverSheet(settings);};
