@@ -1,5 +1,5 @@
 /* ===== 내신돌고래 ===== */
-var APP_VER="2.3.0";
+var APP_VER="2.3.1";
 function icon(n,cls){return '<img class="ico '+(cls||"")+'" src="img/ic/'+n+'.png" alt="">';}
 BANK.forEach(function(x){x.id=x.u+"|"+x.q+(x.p?"|"+x.p.slice(0,16):"");});
 var SOON={};COURSES.forEach(function(c){if(c.soon)c.units.forEach(function(u){SOON[u.id]=1;});});
@@ -12,7 +12,7 @@ function load(){var raw=null;try{raw=(window.Store&&Store.get())||localStorage.g
  try{S=raw?JSON.parse(raw):null;}catch(e){S=null;}
  if(!S)S={xp:0,streak:0,last:"",hearts:5,hts:Date.now(),items:{},daily:{d:"",xp:0}};
  if(!S.course)S.course="hk";for(var ci=0;ci<COURSES.length;ci++)if(COURSES[ci].id===S.course&&COURSES[ci].soon)S.course="hk";if(!S.wk)S.wk={k:"",xp:0};if(S.sound===undefined)S.sound=true;
- if(S.acc===undefined)S.acc=null;if(S.freeze===undefined)S.freeze=0;if(!S.remind)S.remind={on:true,h:21};
+ if(S.acc===undefined)S.acc=null;if(S.freeze===undefined)S.freeze=0;if(S.streak===undefined)S.streak=0;if(S.xp===undefined)S.xp=0;if(S.gems===undefined)S.gems=0;if(!S.remind)S.remind={on:true,h:21};
  if(S.gems===undefined){S.gems=100;S.gemGift=1;}
  var cfg=window.LEAGUE_CFG||{};if(cfg.url&&!S.customSrv){S.surl=cfg.url;S.skey=cfg.key;}
  weekRoll();}
@@ -45,7 +45,23 @@ var syncT=null;
 function syncUp(){if(!loggedIn()||!hasServer())return;clearTimeout(syncT);syncT=setTimeout(function(){rpc("save_progress",{p_token:S.acc.token,p_data:snapshot()}).catch(function(){});},800);}
 function pushXP(){if(!online())return Promise.resolve(null);weekRoll();return rpc("submit_xp",{p_token:S.acc.token,p_week:S.wk.k,p_xp:S.wk.xp});}
 function board(){if(!S.acc.league)return Promise.resolve([]);return rpc("leaderboard",{p_league:S.acc.league,p_week:weekKey()});}
-function claimGrants(){if(!loggedIn()||!hasServer())return;rpc("claim_grants",{p_token:S.acc.token}).then(function(r){if(r&&r.gems>0){S.gems=(S.gems||0)+r.gems;save();syncUp();play("complete");toast("🎁 지급 도착! 💎+"+r.gems+(r.note?" ("+r.note+")":""));refresh();}}).catch(function(){});}
+var GK={gems:{ic:"💎",n:"보석"},xp:{ic:"⭐",n:"XP"},hearts:{ic:"❤️",n:"하트"},freeze:{ic:"🧊",n:"스트릭 프리즈"},inf:{ic:"♾️",n:"무한 하트",u:"분"},streak:{ic:"🔥",n:"연속 학습",u:"일"}};
+function applyGrant(g){var a=g.amount|0,k=g.kind;
+ if(k==="gems")S.gems=Math.max(0,(S.gems||0)+a);
+ else if(k==="xp"){weekRoll();S.xp=Math.max(0,(S.xp||0)+a);S.wk.xp=Math.max(0,(S.wk.xp||0)+a);}
+ else if(k==="hearts"){if(S.hearts>=5&&a<0)S.hts=Date.now();S.hearts=Math.max(0,Math.min(5,S.hearts+a));}
+ else if(k==="freeze")S.freeze=Math.max(0,Math.min(2,(S.freeze||0)+a));
+ else if(k==="inf"){if(a>0)addInf(a*60000);else if(infOn())S.infUntil=Math.max(Date.now(),S.infUntil+a*60000);}
+ else if(k==="streak")S.streak=Math.max(0,(S.streak||0)+a);}
+function whenFree(fn,n){n=n||0;if((document.querySelector(".sheet")||L)&&n<200){setTimeout(function(){whenFree(fn,n+1);},700);}else fn();}
+function grantPopup(list){whenFree(function(){grantPopup0(list);});}
+function grantPopup0(list){var neg=list.every(function(g){return g.amount<0;}),pos=list.every(function(g){return g.amount>0;});
+ var rows=list.map(function(g){var m=GK[g.kind]||{ic:"🎁",n:g.kind};return '<div class="grow '+(g.amount<0?"neg":"pos")+'"><span class="gic">'+m.ic+'</span><span class="gn">'+m.n+(g.note?'<small>'+esc(g.note)+'</small>':'')+'</span><b>'+(g.amount>0?"+":"")+g.amount+(m.u||"")+'</b></div>';}).join("");
+ var sh=$('<div class="sheet"><div class="sh-in" style="text-align:center"><img class="mascot pop" src="img/finny_'+(neg?"sad":"cheer")+'.png" alt=""><div class="nct" style="color:var(--ink)">'+(neg?"😈 관리자한테 압수당했어…":pos?"🎁 선물 도착!":"📦 지급 도착!")+'</div>'+rows+'<button class="btn" id="cx">'+(neg?"흑흑 알겠어":"고마워!")+'</button></div></div>');
+ document.body.appendChild(sh);play(neg?"wrong":"complete");sh.querySelector("#cx").onclick=function(){sh.remove();refresh();};}
+function claimGrants(){if(!loggedIn()||!hasServer())return;weekRoll();
+ rpc("claim_grants2",{p_token:S.acc.token,p_week:S.wk.k}).then(function(r){if(!r||!r.length)return;r.forEach(applyGrant);save();syncUp();if(r.some(function(g){return g.kind==="xp";}))pushXP().catch(function(){});grantPopup(r);})
+ .catch(function(){rpc("claim_grants",{p_token:S.acc.token}).then(function(r){if(r&&r.gems>0){S.gems=(S.gems||0)+r.gems;save();syncUp();grantPopup([{kind:"gems",amount:r.gems,note:r.note}]);}}).catch(function(){});});}
 function afterLogin(res){var cloud=res.progress;
  S.acc={token:res.token,id:res.id,username:res.username,name:res.name,league:res.league||""};
  if(cloud&&(cloud.xp||0)>(S.xp||0)){["goal","infUntil","gems","xp","streak","last","hearts","hts","items","daily","wk","course","path","freeze","badges","ms","dday","st"].forEach(function(k){if(cloud[k]!==undefined)S[k]=cloud[k];});weekRoll();toast("서버에 저장된 기록을 불러왔어");}
@@ -154,7 +170,7 @@ function home(){TAB="learn";regen();weekRoll();applyFreeze();save();if(!S.path)S
  h+='<div class="small" style="text-align:center;margin:10px 0 4px">'+(infOn()?'♾️ 무한 하트 '+fmtLeft(S.infUntil-Date.now())+' 남음 · ':'')+(S.hearts<5&&!infOn()?'❤️ 1개 충전까지 약 '+Math.max(1,30-Math.floor((Date.now()-S.hts)/60000))+'분':'')+'</div></div>';
  var el=mount(h);if(S.gemGift){S.gemGift=0;save();setTimeout(function(){toast("🎁 보석 상점 오픈 기념 💎100 선물!");},400);}
  el.querySelector("#goal").onclick=goalSheet;el.querySelector("#dd").onclick=ddaySheet;el.querySelector("#wnb").onclick=function(){wrongNote();};el.querySelector("#trb").onclick=function(){trapCards(0);};el.querySelector("#exam").onclick=examSheet;
- el.querySelectorAll(".qbtn").forEach(function(b){b.onclick=function(){start(b.getAttribute("data-q"));};});
+ el.querySelectorAll(".qbtn[data-q]").forEach(function(b){b.onclick=function(){start(b.getAttribute("data-q"));};});
  el.querySelectorAll(".node").forEach(function(b){b.onclick=function(){nodeCard(b.getAttribute("data-k"),+b.getAttribute("data-i"));};});
  var cur=el.querySelector(".node.n-cur");if(cur&&!home._scrolled){home._scrolled=1;setTimeout(function(){cur.scrollIntoView({block:"center"});},50);}}
 function goalSheet(){var opts=[[10,"가볍게","하루 1레슨"],[20,"보통","하루 1~2레슨"],[30,"진지하게","하루 2레슨"],[50,"열공","하루 3레슨 이상"],[80,"시험 직전","하루 5레슨"]];
@@ -230,7 +246,7 @@ function startNode(key,i){regen();if(!infOn()&&S.hearts<=0){toast("하트가 없
  else q=pickFresh(nd.items,12);
  q=shuf(q);L={uid:baseId(key),key:key,node:i,ntype:nd.t,practice:false,q:q,i:0,total:q.length,done:0,xp:0,retry:{},combo:0};render();}
 function poolOf(id){var cid=S.course;var inC=BANK.filter(function(x){return UNIT_OF[x.u]===cid;});
- if(id==="all")return inC;if(id==="due")return inC.filter(function(x){var r=S.items[x.id];return r&&r.seen>0&&r.due<=dayNum(today());});if(id==="wrong")return inC.filter(function(x){var r=S.items[x.id];return r&&r.w>0&&r.b<2;});return BANK.filter(function(x){return x.u===id;});}
+ if(id==="all")return inC;if(id==="due")return inC.filter(function(x){var r=S.items[x.id];return r&&r.seen>0&&r.due<=dayNum(today());});if(id==="wrong")return inC.filter(function(x){var r=S.items[x.id];return r&&r.w>0&&(r.fx||0)<2;});if(String(id).indexOf("wnote")===0){var f=String(id).split(":")[1];return inC.filter(function(x){var r=S.items[x.id];return r&&r.w>0&&(!f||x.u===f);});}return BANK.filter(function(x){return x.u===id;});}
 function pickCourse(){var h='<div class="sheet"><div class="sh-in"><div class="qt">과목 고르기</div>';
  COURSES.forEach(function(c){
   if(c.soon){h+='<div class="unit soon"><span class="ic" style="background:#f3f4f6">'+c.ic+'</span><span class="tx"><div class="t1">'+esc(c.name)+' <span class="badge">업데이트 예정</span></div><div class="t2">곧 추가될 과목이야</div></span></div>';return;}
@@ -312,9 +328,9 @@ function settings(){TAB="set";
  var sv=el.querySelector("#sv");if(sv)sv.onclick=function(){var n=el.querySelector("#nm").value.trim(),g=el.querySelector("#lg").value.trim();
   rpc("set_profile",{p_token:S.acc.token,p_name:n,p_league:g}).then(function(){S.acc.name=n;S.acc.league=g;save();toast(g?"저장 완료! 리그 참가 🏆":"저장 완료");return pushXP();}).catch(function(e){toast(e.message);});};}
 /* ---- 레슨 ---- */
-function start(uid){regen();var practice=uid==="wrong";
+function start(uid){regen();var practice=uid==="wrong"||String(uid).indexOf("wnote")===0;
  if(!practice&&!infOn()&&S.hearts<=0){toast("하트가 없어! 오답 복습으로 충전하자");return;}
- var pool=poolOf(uid);if(!pool.length){toast("아직 문제가 없어");return;}
+ var pool=poolOf(uid);if(!pool.length){toast(uid==="wrong"||String(uid).indexOf("wnote")===0?"복습할 틀린 문제가 없어 👍 (다 정복!)":uid==="due"?"오늘 복습할 문제는 다 했어 👍":"아직 문제가 없어");return;}
  if(uid==="due"&&!pool.length){toast("오늘 복습할 문제는 다 했어 👍");return;}
  var q=shuf(pickFresh(pool,Math.min(10,pool.length)));
  L={uid:uid,practice:practice,q:q,i:0,total:q.length,done:0,xp:0,retry:{},combo:0};render();}
@@ -397,8 +413,8 @@ function check(){if(L.state!=="ask")return;var x=L.q[L.i],ok=false,ans="";
   ans=x.it.map(function(s,k){return (k+1)+". "+esc(s);}).join("<br>");}
  if(L.exam){examAnswer(x,ok,ans,x.t==="order"||x.t==="match"||x.t==="spot"||x.t==="tl"||x.t==="sort");return;}
  L.state="fb";var r=rec(x.id);r.seen++;
- if(ok){play("correct");L.combo++;evt("correct");if(["type","spot","tl","bogi","calc","sort"].indexOf(x.t)>=0||x.src)evt("newtype");if(!L.retry[x.id]){L.xp+=2;r.b=Math.min(5,r.b+1);}else{r.b=Math.max(r.b,1);}r.due=dayNum(today())+IV[r.b];L.done++;}
- else{play("wrong");L.combo=0;r.w++;r.b=0;r.due=dayNum(today());if(!L.practice&&!infOn()){if(S.hearts===5)S.hts=Date.now();S.hearts=Math.max(0,S.hearts-1);}
+ if(ok){play("correct");L.combo++;evt("correct");if(["type","spot","tl","bogi","calc","sort"].indexOf(x.t)>=0||x.src)evt("newtype");if(!L.retry[x.id]){L.xp+=2;r.b=Math.min(5,r.b+1);if(r.w>0)r.fx=(r.fx||0)+1;}else{r.b=Math.max(r.b,1);}r.due=dayNum(today())+IV[r.b];L.done++;}
+ else{play("wrong");L.combo=0;r.w++;r.b=0;r.fx=0;r.due=dayNum(today());if(!L.practice&&!infOn()){if(S.hearts===5)S.hts=Date.now();S.hearts=Math.max(0,S.hearts-1);}
   if(!L.retry[x.id]){L.retry[x.id]=1;L.q.push(x);}else{L.done++;}}
  save();
  var ft=document.getElementById("ft");ft.className="foot "+(ok?"okf":"ngf");
@@ -415,7 +431,7 @@ function finish(){var perfect=Object.keys(L.retry).length===0;var gain=L.xp+10+(
  var gemGain=5+(perfect?5:0)+(L.ntype==="trophy"?20:0);S.gems=(S.gems||0)+gemGain;
  weekRoll();S.xp+=gain;S.wk.xp+=gain;if(S.daily.d!==today())S.daily={d:today(),xp:0};S.daily.xp+=gain;var up=streakUp();if(L.practice)S.hearts=Math.min(5,S.hearts+1);save();
  play("complete");syncUp();
- var s0=st();s0.lessons=(s0.lessons||0)+1;if(perfect)s0.perfects=(s0.perfects||0)+1;if(L.uid==="wrong"||L.uid==="due"||L.ntype==="review"){s0.reviews=(s0.reviews||0)+1;evt("review");}
+ var s0=st();s0.lessons=(s0.lessons||0)+1;if(perfect)s0.perfects=(s0.perfects||0)+1;if(L.uid==="wrong"||L.uid==="due"||String(L.uid).indexOf("wnote")===0||L.ntype==="review"){s0.reviews=(s0.reviews||0)+1;evt("review");}
  evt("lesson");if(perfect)evt("perfect");evt("xp",gain);checkBadges();if(up)milestone();
  var shareT={title:perfect?"올킬! 💯":"레슨 완료!",lines:["⭐ +"+gain+" XP","🔥 "+S.streak+"일 연속"],mood:perfect?"cheer":"happy"};
  var acc=Math.round(L.total/(L.total+Object.keys(L.retry).length)*100);
@@ -503,7 +519,7 @@ function examStart(units,min){var pool=BANK.filter(function(x){return units.inde
  L={uid:"exam",practice:true,exam:{end:Date.now()+min*60000,min:min,units:units,res:[],t0:Date.now()},q:q,i:0,total:q.length,done:0,xp:0,retry:{},combo:0};render();
  var iv=setInterval(function(){if(!L||!L.exam){clearInterval(iv);return;}var left=L.exam.end-Date.now(),el=document.getElementById("tmr");if(el){el.textContent=fmtT(left);el.parentNode.classList.toggle("hurry",left<30000);}
   if(left<=0){clearInterval(iv);toast("⏰ 시간 끝!");examFinish();}},250);}
-function examAnswer(x,ok,ans,html){var r=rec(x.id);r.seen++;noteSeen(x.id);noteSeen(x.id);if(ok){r.b=Math.min(5,r.b+1);r.due=dayNum(today())+IV[r.b];}else{r.w++;r.b=0;r.due=dayNum(today());}save();
+function examAnswer(x,ok,ans,html){var r=rec(x.id);r.seen++;noteSeen(x.id);noteSeen(x.id);if(ok){r.b=Math.min(5,r.b+1);if(r.w>0)r.fx=(r.fx||0)+1;r.due=dayNum(today())+IV[r.b];}else{r.w++;r.b=0;r.fx=0;r.due=dayNum(today());}save();
  L.exam.res.push({x:x,ok:ok,ans:ans,html:html});L.done++;L.state="fb";
  var ft=document.getElementById("ft");ft.innerHTML='<div class="in"><div class="fb" style="color:#6b7280">기록했어 ✍️</div></div>';
  setTimeout(function(){if(!L||!L.exam)return;L.i++;if(L.i>=L.q.length)examFinish();else render();},350);}
@@ -547,9 +563,9 @@ function wrongNote(filter){filter=filter||"all";TAB="learn";
  var h=topbar()+'<div class="home"><div class="pagehd"><button class="back" id="bk">←</button><b>📒 오답노트</b><span class="small">'+items.length+'문제</span></div>'+
  '<div class="chips" id="wf"><button class="cchip2'+(filter==="all"?" sel":"")+'" data-f="all">전체</button>'+units.filter(function(u){return items.some(function(x){return x.u===u.id;});}).map(function(u){return '<button class="cchip2'+(filter===u.id?" sel":"")+'" data-f="'+u.id+'">'+esc(u.name.replace(/^주제 /,"").split(" · ")[0])+'</button>';}).join("")+'</div>';
  if(!shown.length)h+='<div class="goal small">틀린 문제가 없어! 깔끔 그 자체 ✨</div>';
- shown.slice(0,80).forEach(function(x){var r=S.items[x.id];h+='<div class="wn"><div class="wnq">'+(x.p?'<div class="srcbox sm">'+esc(x.p)+'</div>':'')+esc(qText(x))+'</div><div class="wna">정답: <b>'+esc(ansText(x))+'</b></div>'+(x.e?'<div class="small">💡 '+esc(x.e)+'</div>':'')+'<div class="wnm">❌ '+r.w+'번 틀림'+(r.b>=2?' · ✅ 지금은 외움':'')+'</div></div>';});
+ shown.slice(0,80).forEach(function(x){var r=S.items[x.id];h+='<div class="wn"><div class="wnq">'+(x.p?'<div class="srcbox sm">'+esc(x.p)+'</div>':'')+esc(qText(x))+'</div><div class="wna">정답: <b>'+esc(ansText(x))+'</b></div>'+(x.e?'<div class="small">💡 '+esc(x.e)+'</div>':'')+'<div class="wnm">❌ '+r.w+'번 틀림'+(((r.fx||0)>=2?' · ✅ 정복 완료':' · 🔁 정복까지 '+(2-(r.fx||0))+'번 더 맞히기'))+'</div></div>';});
  h+='<button class="btn" id="wr" style="margin-top:6px">'+icon("review","ti")+' 오답만 다시 풀기</button></div>';
- var el=mount(h);el.querySelector("#bk").onclick=home;el.querySelector("#wr").onclick=function(){start("wrong");};
+ var el=mount(h);el.querySelector("#bk").onclick=home;el.querySelector("#wr").onclick=function(){start(filter==="all"?"wnote":"wnote:"+filter);};
  el.querySelectorAll("#wf .cchip2").forEach(function(b){b.onclick=function(){wrongNote(b.getAttribute("data-f"));};});}
 function qText(x){if(x.t==="bogi")return x.q+" "+x.st.map(function(t,k){return BG[k]+". "+t;}).join(" / ");if(x.tb)return x.q+" [자료: "+x.tb.map(function(r){return r.join(" ");}).join(" / ")+"]";if(x.t==="tl")return "'"+x.tg+"'의 위치 · "+x.ev.join(" → ");if(x.t==="spot")return "틀린 곳: "+x.q;if(x.t==="match")return x.q;return x.q;}
 function ansText(x){if(x.t==="bogi")return x.a.slice().sort().map(function(k){return BG[k];}).join(", ");if(x.t==="calc")return fmtNum(x.a)+(x.un||"");if(x.t==="sort")return x.cat.map(function(c,ci){return c+": "+x.it.filter(function(_,k){return x.c[k]===ci;}).join(", ");}).join(" / ");if(x.t==="mcq")return x.o[x.a];if(x.t==="ox")return x.a?"O":"X";if(x.t==="order")return x.it.join(" → ");if(x.t==="match")return x.pairs.map(function(p){return p[0]+"="+p[1];}).join(", ");if(x.t==="spot")return x.tk[x.w]+" → "+x.fix;if(x.t==="tl"){var e=x.ev.slice();e.splice(x.pos,0,"["+x.tg+"]");return e.join(" → ");}return x.a;}
@@ -647,9 +663,9 @@ function profileSheet(pid){var sh=$('<div class="sheet"><div class="sh-in" style
   sh.querySelector("#cx").onclick=function(){sh.remove();};var pk=sh.querySelector("#pk");if(pk)pk.onclick=function(){rpc("poke",{p_token:S.acc.token,p_to:pid}).then(function(){toast("👉 "+p.name+"를 찔렀어!");pk.disabled=true;}).catch(function(e){toast(e.message);});};})
  .catch(function(e){sh.querySelector(".sh-in").innerHTML='<div class="goal">'+esc(e.message)+'</div><button class="btn ghost" id="cx">닫기</button>';sh.querySelector("#cx").onclick=function(){sh.remove();};});}
 /* --- 공지 --- */
-function checkNotice(){if(!hasServer())return;rpc("app_notice",{}).then(function(n){if(!n||!n.id||S.noticeSeen===n.id||L)return;
+function checkNotice(){if(!hasServer())return;rpc("app_notice",{}).then(function(n){if(!n||!n.id||S.noticeSeen===n.id)return;whenFree(function(){
  var sh=$('<div class="sheet"><div class="sh-in" style="text-align:center"><img class="mascot pop" src="img/finny_wave.png" alt=""><div class="small">📢 공지</div><div class="nct" style="color:var(--ink)">'+esc(n.title)+'</div>'+(n.body?'<div class="bubble solo" style="text-align:left;white-space:pre-wrap">'+esc(n.body)+'</div>':'')+'<button class="btn" id="cx">확인</button></div></div>');
- document.body.appendChild(sh);sh.querySelector("#cx").onclick=function(){S.noticeSeen=n.id;save();sh.remove();};}).catch(function(){});}
+ document.body.appendChild(sh);sh.querySelector("#cx").onclick=function(){S.noticeSeen=n.id;save();sh.remove();};});}).catch(function(){});}
 /* --- 관리자 --- */
 function adminPage(tab){tab=tab||"rep";if(!isAdmin())return;
  var h=topbar()+'<div class="home"><div class="pagehd"><button class="back" id="bk">←</button><b>🛠 관리자</b><span class="small" id="ast"></span></div><div class="seg"><button data-a="rep" class="'+(tab==="rep"?"on":"")+'">🚩 신고</button><button data-a="gem" class="'+(tab==="gem"?"on":"")+'">💎 지급</button><button data-a="not" class="'+(tab==="not"?"on":"")+'">📢 공지</button></div><div id="ab"></div></div>';
@@ -658,9 +674,14 @@ function adminPage(tab){tab=tab||"rep";if(!isAdmin())return;
  if(tab==="rep"){ab.innerHTML='<div class="small" style="padding:10px">불러오는 중…</div>';rpc("admin_reports",{p_token:S.acc.token}).then(function(rows){rows=rows||[];
    ab.innerHTML=rows.length?rows.map(function(r){return '<div class="wn"><div class="wnm">'+esc(r.reason)+' · @'+esc(r.who)+' · v'+esc(r.app_ver)+' · '+esc(String(r.at).slice(5,16).replace("T"," "))+'</div><div class="wnq">'+esc(r.msg)+'</div><div class="small">'+esc(r.target)+'</div><button class="mini-btn ok" data-res="'+r.id+'">처리 완료</button></div>';}).join(""):'<div class="goal small">새 신고 없음 👍</div>';
    ab.querySelectorAll("[data-res]").forEach(function(b){b.onclick=function(){rpc("admin_resolve",{p_token:S.acc.token,p_id:+b.getAttribute("data-res")}).then(function(){adminPage("rep");}).catch(function(e){toast(e.message);});};});}).catch(function(e){ab.innerHTML='<div class="goal">'+esc(e.message)+'</div>';});}
- else if(tab==="gem"){ab.innerHTML='<div class="goal"><div class="lbl">아이디</div><input class="inp" id="gu" autocapitalize="off"><div class="lbl">보석 개수</div><input class="inp" id="gn" type="number" value="100"><div class="lbl">메모 (받는 사람한테 보임)</div><input class="inp" id="gm" maxlength="40" placeholder="예: 이벤트 보상"><button class="btn" id="gs" style="margin-top:10px">지급하기</button><div class="small" style="margin-top:6px">받는 사람이 앱을 켜면 들어가.</div></div>';
-  ab.querySelector("#gs").onclick=function(){var u=ab.querySelector("#gu").value.trim().replace(/^@/,""),n=+ab.querySelector("#gn").value;if(!u||!(n>0)){toast("아이디랑 개수 확인!");return;}
-   rpc("admin_grant",{p_token:S.acc.token,p_username:u,p_gems:n,p_note:ab.querySelector("#gm").value.trim()}).then(function(){toast("💎"+n+" → @"+u+" 지급 완료");}).catch(function(e){toast(e.message);});};}
+ else if(tab==="gem"){ab.innerHTML='<div class="goal"><div class="lbl">아이디</div><input class="inp" id="gu" autocapitalize="off"><div class="lbl">종류</div><div class="chips" id="gk">'+Object.keys(GK).map(function(k,i){return '<button class="cchip2'+(i===0?" sel":"")+'" data-k="'+k+'">'+GK[k].ic+' '+GK[k].n+(GK[k].u?'('+GK[k].u+')':'')+'</button>';}).join("")+'</div>'+
+  '<div class="lbl">개수 <span class="small">마이너스(-)면 압수 ㅋㅋ</span></div><div class="amt"><button class="mini-btn" id="sg">±</button><input class="inp" id="gn" type="number" value="100"></div><div class="lbl">메모 (받는 사람 팝업에 보임)</div><input class="inp" id="gm" maxlength="40" placeholder="예: 이벤트 보상"><button class="btn" id="gs" style="margin-top:10px">지급하기</button><div class="small" style="margin-top:6px">받는 사람이 앱을 켜면 팝업으로 떠.</div></div>';
+  var kind="gems";ab.querySelectorAll("#gk .cchip2").forEach(function(b){b.onclick=function(){ab.querySelectorAll("#gk .cchip2").forEach(function(z){z.classList.remove("sel");});b.classList.add("sel");kind=b.getAttribute("data-k");};});
+  ab.querySelector("#sg").onclick=function(){var i=ab.querySelector("#gn");i.value=-(+i.value||0);};
+  ab.querySelector("#gs").onclick=function(){var u=ab.querySelector("#gu").value.trim().replace(/^@/,""),n=parseInt(ab.querySelector("#gn").value,10);if(!u||!n){toast("아이디랑 개수(0 말고) 확인!");return;}
+   var m=GK[kind],note=ab.querySelector("#gm").value.trim();
+   rpc("admin_grant2",{p_token:S.acc.token,p_username:u,p_kind:kind,p_amount:n,p_note:note}).then(function(){toast(m.ic+" "+m.n+" "+(n>0?"+":"")+n+" → @"+u+" 완료");})
+   .catch(function(e){if(kind==="gems"&&n>0)rpc("admin_grant",{p_token:S.acc.token,p_username:u,p_gems:n,p_note:note}).then(function(){toast("💎+"+n+" → @"+u+" 완료");}).catch(function(e2){toast(e2.message);});else toast(/admin_grant2|function|404/i.test(e.message)?"서버 업데이트가 아직 안 됐어 (보석 플러스만 가능)":e.message);});};}
  else{ab.innerHTML='<div class="goal"><div class="lbl">제목</div><input class="inp" id="nt" maxlength="40"><div class="lbl">내용</div><textarea class="inp" id="nb" rows="5" maxlength="500"></textarea><button class="btn" id="ns" style="margin-top:10px">공지 올리기</button><button class="btn ghost" id="nr">공지 내리기</button><div class="small" style="margin-top:6px">앱 켤 때 한 번씩 떠. 새로 올리면 다시 떠.</div></div>';
   ab.querySelector("#ns").onclick=function(){var t=ab.querySelector("#nt").value.trim();if(!t){toast("제목을 넣어줘");return;}rpc("admin_notice",{p_token:S.acc.token,p_title:t,p_body:ab.querySelector("#nb").value}).then(function(){toast("📢 공지 올렸어");}).catch(function(e){toast(e.message);});};
   ab.querySelector("#nr").onclick=function(){rpc("admin_notice",{p_token:S.acc.token,p_title:"",p_body:""}).then(function(){toast("공지 내렸어");}).catch(function(e){toast(e.message);});};}}
