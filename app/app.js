@@ -1,5 +1,5 @@
 /* ===== 내신돌고래 ===== */
-var APP_VER="2.7.1";
+var APP_VER="2.8.0";
 function icon(n,cls){return '<img class="ico '+(cls||"")+'" src="img/'+(n.indexOf("/")>0?n:"ic/"+n)+'.png" alt="">';}
 BANK.forEach(function(x){x.id=x.u+"|"+x.q+(x.p?"|"+x.p.slice(0,16):"");});
 var SOON={};COURSES.forEach(function(c){if(c.soon)c.units.forEach(function(u){SOON[u.id]=1;});});
@@ -67,7 +67,7 @@ function afterLogin(res){var cloud=res.progress;
  S.acc={token:res.token,id:res.id,username:res.username,name:res.name,league:res.league||""};
  if(cloud&&(cloud.xp||0)>(S.xp||0)){["goal","infUntil","gems","xp","streak","last","hearts","hts","items","daily","wk","course","path","freeze","badges","ms","dday","st"].forEach(function(k){if(cloud[k]!==undefined)S[k]=cloud[k];});weekRoll();toast("서버에 저장된 기록을 불러왔어");}
  else toast("로그인 완료! 반가워 "+res.name);
- S.skipAuth=true;save();syncUp();setTimeout(claimGrants,800);nativeSync();if(S.wk.xp)pushXP().catch(function(){});}
+ S.skipAuth=true;save();syncUp();setTimeout(claimGrants,800);setTimeout(emailNag,2500);nativeSync();if(S.wk.xp)pushXP().catch(function(){});}
 /* ---- 로그인 화면 ---- */
 function authScreen(mode){mode=mode||"login";L=null;
  var srv=hasServer();
@@ -75,19 +75,20 @@ function authScreen(mode){mode=mode||"login";L=null;
  '<div class="seg"><button data-m="login" class="'+(mode==="login"?"on":"")+'">로그인</button><button data-m="signup" class="'+(mode==="signup"?"on":"")+'">회원가입</button></div>'+
  '<input class="inp" id="au" placeholder="아이디 (영문·숫자·_ 3~16자)" autocapitalize="off" autocomplete="username">'+
  '<input class="inp" id="ap" type="password" placeholder="비밀번호 (6자 이상)" autocomplete="'+(mode==="login"?"current-password":"new-password")+'">'+
- (mode==="signup"?'<input class="inp" id="ap2" type="password" placeholder="비밀번호 확인"><input class="inp" id="an" maxlength="12" placeholder="닉네임 (리그에 보일 이름)">':'')+
- '<button class="btn" id="ago"'+(srv?'':' disabled')+'>'+(mode==="login"?"로그인":"가입하고 시작")+'</button>'+
+ (mode==="signup"?'<input class="inp" id="ap2" type="password" placeholder="비밀번호 확인"><input class="inp" id="an" maxlength="12" placeholder="닉네임 (리그에 보일 이름)"><input class="inp" id="aref" autocapitalize="off" maxlength="16" placeholder="추천인 아이디 (선택)" value="'+esc(window.REF_PREFILL||"")+'"><div class="small refhint">🎁 친구한테 초대받았다면 친구 아이디를 넣어 줘</div>':'')+
+ '<button class="btn" id="ago"'+(srv?'':' disabled')+'>'+(mode==="login"?"로그인":"가입하고 시작")+'</button>'+(mode==="login"&&srv?'<button class="linkbtn" id="afg">비밀번호를 잊었어?</button>':'')+
  (srv?'':'<div class="goal small" style="text-align:left">🛠️ 서버 준비 중이야. 지금은 <b>로그인 없이 시작</b>으로 들어가면 돼. 서버가 생기면 그때 로그인하면 기록이 그대로 올라가.</div>')+
  '<button class="btn ghost" id="askip">로그인 없이 시작 (기록은 이 폰에만)</button>'+
  '<button class="linkbtn" id="asrv">서버 설정</button></div>';
  app.innerHTML="";var el=$(h);app.appendChild(el);
  el.querySelectorAll(".seg button").forEach(function(b){b.onclick=function(){authScreen(b.getAttribute("data-m"));};});
  el.querySelector("#askip").onclick=function(){S.skipAuth=true;save();home();};
- el.querySelector("#asrv").onclick=function(){serverSheet(function(){authScreen(mode);});};
+ el.querySelector("#asrv").onclick=function(){serverSheet(function(){authScreen(mode);});};var fg=el.querySelector("#afg");if(fg)fg.onclick=function(){forgotSheet(el.querySelector("#au").value.trim());};
  el.querySelector("#ago").onclick=function(){var u=el.querySelector("#au").value.trim(),p=el.querySelector("#ap").value;
   if(mode==="signup"){var p2=el.querySelector("#ap2").value,n=el.querySelector("#an").value.trim();
    if(p!==p2){toast("비밀번호 확인이 달라");return;}if(!n){toast("닉네임을 넣어줘");return;}
-   rpc("signup",{p_username:u,p_password:p,p_name:n}).then(function(r){afterLogin(r);home();}).catch(function(e){toast(e.message);});}
+   var rf=el.querySelector("#aref").value.trim(),sb={p_username:u,p_password:p,p_name:n};if(rf){if(rf.toLowerCase()===u.toLowerCase()){toast("추천인에 내 아이디는 못 넣어");return;}sb.p_ref=rf;}
+   rpc("signup",sb).then(function(r){afterLogin(r);home();if(r&&r.ref)setTimeout(function(){toast("🤝 추천인 "+r.ref+"님이랑 친구가 됐어!");},900);}).catch(function(e){toast(/p_ref|function|schema cache/.test(e.message)?"추천인 기능은 곧 열려! 지금은 추천인 칸을 비우고 가입해 줘":e.message);});}
   else rpc("login",{p_username:u,p_password:p}).then(function(r){afterLogin(r);home();}).catch(function(e){toast(e.message);});};}
 function serverSheet(done){var sh=$('<div class="sheet"><div class="sh-in"><div class="qt">서버 설정</div><div class="small">Supabase의 Project URL과 anon public 키. 보통은 앱에 미리 들어 있어서 건드릴 필요 없어.</div>'+
  '<input class="inp" id="su" placeholder="https://xxxx.supabase.co" value="'+esc(S.surl||"")+'"><input class="inp" id="sk" placeholder="anon public key (eyJ…)" value="'+esc(S.skey||"")+'">'+
@@ -119,7 +120,7 @@ function topbar(){var on=S.last===today();
 function nav(){var T=[["home","home","홈"],["learn","em/books","학습"],["social","em/people","소셜"],["event","em/b_ex90","이벤트"],["me","me","프로필"],["set","gear","설정"]];if(evState()!=="none")T[3][1]="em/snow";
  return '<div class="nav">'+T.map(function(t){var ic=t[0]==="me"&&loggedIn()&&S.acc.avatar?'<img class="ico ni navav" src="'+esc(S.acc.avatar)+'">':icon(t[1],"ni");return '<button data-t="'+t[0]+'" class="'+(TAB===t[0]||(t[0]==="social"&&(TAB==="league"||TAB==="friends"))?"on":"")+'">'+ic+'<span>'+t[2]+'</span></button>';}).join("")+'</div>';}
 function mount(h){L=null;app.innerHTML="";var el=$('<div class="page">'+h+nav()+'</div>');setTimeout(function(){var k=el.querySelector("#stk");if(k)k.onclick=streakSheet;},0);app.appendChild(el);
- el.querySelectorAll(".nav button").forEach(function(b){b.onclick=function(){var t=b.getAttribute("data-t");if(t==="shop"){shop();return;}TAB=t;if(TAB==="social")TAB=SOC;({home:home,learn:learn,league:league,friends:friendsTab,event:eventTab,set:settings,me:myProfile})[TAB]();};});
+ el.querySelectorAll(".nav button").forEach(function(b){b.onclick=function(){var t=b.getAttribute("data-t");if(t==="shop"){shop();return;}if(t==="event")EVSUB="hub";TAB=t;if(TAB==="social")TAB=SOC;({home:home,learn:learn,league:league,friends:friendsTab,event:eventTab,set:settings,me:myProfile})[TAB]();};});
  var cc=el.querySelector("#cc");if(cc)cc.onclick=pickCourse;el.querySelectorAll("[data-shop]").forEach(function(b){b.onclick=function(){shop();};});return el;}
 /* ---- 학습 경로 (듀오링고식) ---- */
 function hsh(t){var h=2166136261;t=String(t);for(var i=0;i<t.length;i++){h^=t.charCodeAt(i);h=Math.imul(h,16777619);}return h>>>0;}
@@ -169,7 +170,7 @@ function home(){if(TAB!=="home")return learn();regen();weekRoll();applyFreeze();
  h+='<div class="small" style="text-align:center;margin:10px 0 4px">'+(infOn()?'♾️ 무한 하트 '+fmtLeft(S.infUntil-Date.now())+' 남음 · ':'')+(S.hearts<5&&!infOn()?'❤️ 1개 충전까지 약 '+Math.max(1,30-Math.floor((Date.now()-S.hts)/60000))+'분':'')+'</div></div>';
  var el=mount(h);if(S.gemGift){S.gemGift=0;save();setTimeout(function(){toast("🎁 보석 상점 오픈 기념 💎100 선물!");},400);}
  el.querySelector("#goal").onclick=goalSheet;var dd=el.querySelector("#dd");if(dd)dd.onclick=ddaySheet;el.querySelector("#qrow").onclick=questSheet;el.querySelector("#hpr").onclick=practiceSheet;el.querySelector("#hrv").onclick=reviewSheet;
- var evm=el.querySelector("#evm");if(evm)evm.onclick=function(){TAB="event";eventTab();};
+ var evm=el.querySelector("#evm");if(evm)evm.onclick=function(){TAB="event";mtnTab();};
  el.querySelector("#cont").onclick=function(){if(nx.done){start("all");return;}TAB="learn";learn();};}
 /* --- 홈: 퀘스트 한 줄 · 연습/복습 시트 --- */
 function questRow(){var dq=quests(),ch=dq.ch||{},n=0,box="";dq.q.forEach(function(id){if(dq.done[id])n++;box+=dq.done[id]?"✅":"⬜";});
@@ -186,7 +187,7 @@ function questSheet(){var dq=quests(),ch=dq.ch||{},evo=evState()==="on",b='<div 
  if(ch._all===1)b+='<button class="qchest big" data-qc="_all">'+icon("chest","qci")+'올클 보너스 큰 상자 열기</button>';
  var sh=hubSheet("🎯 오늘의 퀘스트",b);
  sh.querySelectorAll("[data-qc]").forEach(function(x){x.onclick=function(){sh.remove();questChest(x.getAttribute("data-qc"));};});
- sh.querySelectorAll("[data-go]").forEach(function(x){x.onclick=function(){sh.remove();QGO[x.getAttribute("data-go")][1]();};});var qe=sh.querySelector("#qevt");if(qe)qe.onclick=function(){sh.remove();TAB="event";eventTab();};}
+ sh.querySelectorAll("[data-go]").forEach(function(x){x.onclick=function(){sh.remove();QGO[x.getAttribute("data-go")][1]();};});var qe=sh.querySelector("#qevt");if(qe)qe.onclick=function(){sh.remove();TAB="event";mtnTab();};}
 function hubItem(id,ic,t,sub){return '<button class="hitem" id="'+id+'"><span class="hic">'+ic+'</span><span class="htx"><b>'+t+'</b><span>'+sub+'</span></span><span class="qgo">›</span></button>';}
 function practiceSheet(){var tn=TRAPS.filter(function(t){return UNIT_OF[t.u]===S.course;}).length;
  var sh=hubSheet("🏋️ 연습하기",hubItem("p_ex","⏱","실전 모드","시간 제한 · 하트 없이 끝까지 · 마지막에 채점")+hubItem("p_wn","📒","오답노트","틀린 문제 모아보기")+hubItem("p_tl","🗓️","연표","주제별 사건 지도")+hubItem("p_tr","🪤","함정 카드","헷갈리는 짝 "+tn+"장"));
@@ -239,10 +240,15 @@ function checkUpdate(manual){if(!window.Store){if(manual)toast("웹앱은 열 �
  rpc("app_latest",{}).then(function(v){if(!v||!v.version)return;
   if(verCmp(v.version,APP_VER)<=0){if(manual)toast("최신 버전이야 ("+APP_VER+") ✅");return;}
   if(!manual&&S.skipVer===v.version+"|"+today())return;
-  var sh=$('<div class="sheet"><div class="sh-in" style="text-align:center"><img class="mascot pop" src="img/finny_wave.png" alt=""><div class="nct" style="color:var(--ink)">새 버전 '+esc(v.version)+' 나왔어!</div><div class="small">지금 버전 '+APP_VER+'</div>'+(v.notes?'<div class="bubble solo" style="text-align:left">'+esc(v.notes)+'</div>':'')+
+  if(document.getElementById("upsh"))return;
+  var show=function(){if(document.getElementById("upsh"))return;
+  var sh=$('<div class="sheet" id="upsh"><div class="sh-in" style="text-align:center"><img class="mascot pop" src="img/finny_wave.png" alt=""><div class="nct" style="color:var(--ink)">새 버전 '+esc(v.version)+' 나왔어!</div><div class="small">지금 버전 '+APP_VER+'</div>'+(v.notes?'<div class="bubble solo" style="text-align:left">'+esc(v.notes)+'</div>':'')+
    (v.url?'<button class="btn" id="up">업데이트 받으러 가기</button>':'<div class="goal small">다운로드 링크 준비 중이야. 새 APK를 받으면 덮어서 설치해 줘 (기록 유지)</div>')+'<button class="btn ghost" id="later">나중에</button></div></div>');
   document.body.appendChild(sh);var up=sh.querySelector("#up");if(up)up.onclick=function(){openUrl(v.url);};
-  sh.querySelector("#later").onclick=function(){S.skipVer=v.version+"|"+today();save();sh.remove();};}).catch(function(e){if(manual)toast(e.message);});}
+  sh.querySelector("#later").onclick=function(){S.skipVer=v.version+"|"+today();save();sh.remove();};};
+  if(manual)show();else whenFree(show);}).catch(function(e){if(manual)toast(e.message);});}
+/* 앱을 백그라운드에서 다시 열 때도 업데이트 확인 (30분에 한 번) */
+var UPCHK=Date.now();document.addEventListener("visibilitychange",function(){if(document.visibilityState!=="visible")return;if(Date.now()-UPCHK<30*60000)return;UPCHK=Date.now();setTimeout(function(){checkUpdate(false);checkNotice();claimGrants();},800);});
 /* ---- 무한 하트 ---- */
 function infOn(){return !!(S.infUntil&&Date.now()<S.infUntil);}
 function fmtLeft(ms){var m=Math.max(1,Math.round(ms/60000));if(m<60)return m+"분";var h=Math.floor(m/60);if(h<24)return h+"시간"+(m%60?" "+(m%60)+"분":"");var d=Math.floor(h/24);return d+"일"+(h%24?" "+(h%24)+"시간":"");}
@@ -725,9 +731,12 @@ function accHTML(){var acc;
   '<div class="lbl" style="margin-top:10px">닉네임</div><input class="inp" id="nm" maxlength="12" value="'+esc(S.acc.name)+'">'+
   
   '<button class="btn" id="sv" style="margin-top:12px">저장</button><button class="btn ghost" id="lo">로그아웃</button></div>';
+ if(loggedIn())acc+=accEmailHTML();
  else acc='<div class="goal"><b>👤 로그인 안 됨</b><div class="small" style="margin:6px 0 10px">로그인하면 기록이 서버에 백업되고, 폰을 바꿔도 이어서 할 수 있어. 친구 리그도 로그인이 필요해.</div><button class="btn blue" id="li">로그인 / 회원가입</button></div>';
  return acc;}
-function bindAcc(el){ var avp=el.querySelector("#avp");if(avp){var avf=el.querySelector("#avf");avp.onclick=function(){avf.click();};avf.onchange=function(){if(avf.files&&avf.files[0])setAvatar(avf.files[0]);};}
+function bindAcc(el){ var emb=el.querySelector("#emb");if(emb)emb.onclick=function(){emailSheet(function(){if(TAB==="me")myProfile();});};
+ if(loggedIn()&&S.acc.hasEm===undefined&&hasServer())rpc("my_account",{p_token:S.acc.token}).then(function(r){if(!r||!loggedIn())return;S.acc.hasEm=!!r.has_email;S.acc.em=r.email||"";save();if(TAB==="me"&&PTAB==="set")myProfile();}).catch(function(){});
+ var avp=el.querySelector("#avp");if(avp){var avf=el.querySelector("#avf");avp.onclick=function(){avf.click();};avf.onchange=function(){if(avf.files&&avf.files[0])setAvatar(avf.files[0]);};}
  var avd=el.querySelector("#avd");if(avd)avd.onclick=function(){rpc("set_avatar",{p_token:S.acc.token,p_data:null}).then(function(){S.acc.avatar=null;save();toast("사진을 지웠어");myProfile();}).catch(function(e){toast(e.message);});};
  var li=el.querySelector("#li");if(li)li.onclick=function(){authScreen("login");};
  var lo=el.querySelector("#lo");if(lo)lo.onclick=function(){var t=S.acc.token;rpc("logout",{p_token:t}).catch(function(){});S.acc=null;save();toast("로그아웃했어 (이 폰의 기록은 그대로)");myProfile();};
@@ -901,7 +910,7 @@ function evStep(){var e=ev(),own=S.evown=S.evown||{},msg=[];if(evPending()<=0||e
  var got=null;EVENT.cps.forEach(function(c){if(e.pos>=c.at&&!e.cp[c.at]){e.cp[c.at]=1;if(c.g)S.gems=(S.gems||0)+c.g;if(c.bn)own["bn:"+c.bn]=1;if(c.f)own["f:"+c.f]=1;if(c.tt)own["t:"+c.tt]=1;if(c.fin){S.fin=S.fin||{};S.fin[c.fin]=today();}got=c;}});
  save();return {msg:msg,cp:got,sp:sp,rw:rw,fin:fn};}
 function evOwn(kind,v){return !!((S.evown||{})[kind+":"+v]);}
-function eventTab(){TAB="event";var stt=evState();
+function mtnTab(){TAB="event";EVSUB="mtn";var stt=evState();
  if(stt==="none"){mount(topbar()+'<div class="home"><div class="goal" style="text-align:center"><img class="fing" src="img/finny_happy.png" alt=""><b>지금은 진행 중인 이벤트가 없어</b><div class="small" style="margin-top:6px">다음 이벤트를 기다려 줘!</div></div></div>');return;}
  var e=ev(),pend=evPending(),top=EVENT.top,soon=stt==="soon",end=stt==="end";
  var left=Math.max(0,Math.ceil((new Date(EVENT.to+"T23:59:59+09:00")-Date.now())/864e5)),dd=Math.ceil((new Date(EVENT.from+"T00:00:00+09:00")-Date.now())/864e5);
@@ -913,7 +922,7 @@ function eventTab(){TAB="event";var stt=evState();
   else if(!cp&&i>2&&i<77&&i%4===1&&!EVENT.cps.some(function(c){return Math.abs(c.at-i)<=1;}))dec='<img class="mdec" src="img/mt/'+MDEC[(Math.floor(i/2)*5)%MDEC.length]+'.png" alt="" style="'+side+';--s:'+(48+(i*13%22))+'px">';
   h+='<div class="mtr" style="--x:'+x+'%">'+dec+'<div class="mtc'+(cp?' cp':'')+(EVENT.fins[i]?' fc':'')+(sp?' sp-'+sp:'')+(i<=e.pos?' pass':'')+'" data-i="'+i+'">'+(cp?'<img class="mti" src="img/mt/'+cp.im+'.png" alt="">':EVENT.fins[i]?'<img class="mti fin" src="img/fin/'+EVENT.fins[i]+'.png" alt="">':sp?'<img class="mti" src="'+({gem:"img/ic/gem.png",xp:"img/ic/star.png",chest:"img/ic/chest.png",dbl:"img/ic/dbl.png"}[sp]||"img/mt/"+sp+".png")+'" alt="">':i===0?"🚩":"")+'<span class="mtn-n">'+(cp?'':i)+'</span></div>'+(cp?'<div class="mtl'+(e.cp[cp.at]?' got':'')+'" style="'+(x>50?'right:calc(100% - var(--x) + 34px)':'left:calc(var(--x) + 34px)')+'"><b>'+cp.at+' '+cp.t+'</b><small>'+(e.cp[cp.at]?'✅ ':'🎁 ')+cp.rn+'</small></div>':'')+'</div>';}
  h+='</div><div class="goal small">📌 오늘의 퀘스트 1개 = 1칸 · 전용 미션은 달성할 때마다 칸을 줘<br>2~4칸마다 보상 칸: 💎 보석 · ⭐ XP · 🎁 보물상자 · <img class="mtil" src="img/ic/dbl.png" alt=""> XP 더블러<br><img class="mtil" src="img/mt/lift.png" alt=""> 리프트: 2칸 더 · <img class="mtil" src="img/mt/fire.png" alt=""> 모닥불: 프리즈 1개<br>쉼터 보상은 도착하면 바로 들어가고, 이벤트 보상은 한정판이야</div></div>';
- var el=mount(h);var tb=el.querySelector(".top");if(tb)el.querySelector(".mtnhd").style.top=(tb.offsetHeight+10)+"px";placeFin(el,e.pos,false);var tk=evTalk();setTimeout(function(){finSay(el,tk,1);},500);
+ var el=mount(h);evBack(el);var tb=el.querySelector(".top");if(tb)el.querySelector(".mtnhd").style.top=(tb.offsetHeight+10)+"px";placeFin(el,e.pos,false);var tk=evTalk();setTimeout(function(){finSay(el,tk,1);},500);
  el.querySelector("#mms").onclick=evMissions;el.querySelector("#mrw").onclick=evRewards;
  var go=el.querySelector("#mgo");if(go)go.onclick=function(){if(!evPending()||go.disabled)return;go.disabled=true;evWalk(el,go);};}
 var MDEC=["d_pine","d_snowman","d_rock","d_deer","d_cabin","d_sign","d_sled","d_penguin","d_bush"];
@@ -930,14 +939,14 @@ function evTalk(){var stt=evState(),e=ev(),pd=evPending(),top=EVENT.top;var pk=f
 function finSay(el,t,long){var f=el.querySelector("#mfin");if(!f)return;var b=el.querySelector("#mfb");if(!b){b=document.createElement("div");b.id="mfb";b.className="mfb";}f.parentNode.appendChild(b);b.textContent=t;b.classList.remove("show","long","l","r");void b.offsetWidth;b.classList.add(long?"long":"show");var rw0=f.closest(".mtr"),xx=rw0?parseFloat(rw0.style.getPropertyValue("--x")):50;if(long&&xx<38)b.classList.add("l");if(long&&xx>62)b.classList.add("r");if(long)b.onclick=function(){b.classList.remove("long");};}
 function placeFin(el,pos,anim){var c=el.querySelector('.mtc[data-i="'+pos+'"]');if(!c)return;var f=el.querySelector("#mfin");if(!f){f=document.createElement("img");f.id="mfin";f.src="img/fin/x_ice.png";f.alt="";}
  c.appendChild(f);if(anim){f.classList.remove("hop");void f.offsetWidth;f.classList.add("hop");}var sc=c.parentNode;while(sc&&sc!==document.body){var oy=getComputedStyle(sc).overflowY;if((oy==="auto"||oy==="scroll")&&sc.scrollHeight>sc.clientHeight)break;sc=sc.parentNode;}if(!sc||sc===document.body)sc=document.scrollingElement;var cr=c.getBoundingClientRect(),sr=sc===document.scrollingElement?{top:0,height:innerHeight}:sc.getBoundingClientRect();var to=sc.scrollTop+cr.top-sr.top-sr.height/2+cr.height/2;if(sc.scrollTo)sc.scrollTo({top:Math.max(0,to),behavior:anim?"smooth":"auto"});else sc.scrollTop=to;}
-function evWalk(el,go){var r=evStep();if(!r){syncUp();setTimeout(function(){eventTab();},500);return;}var e=ev();
+function evWalk(el,go){var r=evStep();if(!r){syncUp();setTimeout(function(){mtnTab();},500);return;}var e=ev();
  el.querySelectorAll(".mtc").forEach(function(c){if(+c.getAttribute("data-i")<=e.pos)c.classList.add("pass");});
  el.querySelector(".mpos").innerHTML=e.pos+'<small>/'+EVENT.top+'</small>';el.querySelector(".mtnhd .evbar i").style.width=Math.round(e.pos/EVENT.top*100)+"%";
  placeFin(el,e.pos,true);play("correct");var sp0=EVENT.sp[e.pos-2]==="lift"||EVENT.sp[e.pos]?EVENT.sp[e.pos]||"lift":"";finSay(el,r.cp?"도착!":r.msg.length?(r.msg[0].indexOf("리프트")>=0?"리프트다~!":r.msg[0].indexOf("보물상자")>=0?"보물상자다!":r.msg[0].indexOf("더블러")>=0?"번쩍!":r.msg[0].indexOf("보석")>=0?"반짝반짝!":r.msg[0].indexOf("XP")>=0?"쑥쑥!":"따뜻해…"):["영차!","으쌰!","한 칸 더!","좋아!","가자!"][e.pos%5]);var p=evPending();go.innerHTML=p?'<img class="mstp" src="img/mt/steps.png" alt="">'+p+'걸음 남음':'도착!';
  if(r.fin){var ff=FINX.filter(function(x){return x.id===r.fin;})[0];rwPop("img/fin/"+r.fin+".png","새 피니! "+(ff?ff.n:"")+" · 도감에 들어갔어");finSay(el,"친구가 생겼어!");setTimeout(function(){evWalk(el,go);},1700);return;}
  if(r.msg.length){var sp1=r.sp;if(sp1&&sp1!=="lift")rwPop(sp1==="chest"?finRw(r.rw):"img/finny_rw_"+({gem:"gem",xp:"xp",dbl:"dbl",fire:"freeze"}[sp1]||"gift")+".png",r.msg.join(" "));else toast(r.msg.join(" "));}
  if(r.cp){setTimeout(function(){play("complete");var c=r.cp;var sh=$('<div class="sheet"><div class="sh-in" style="text-align:center;align-items:center"><div class="small">❄️ '+EVENT.name+'</div><img class="fing pop" src="'+(c.fin?"img/fin/x_ice.png":"img/mt/"+c.im+".png")+'" alt=""><div class="nct" style="color:var(--ink)">'+c.t+' 도착!</div><div class="small">🎁 '+esc(c.rn)+' 획득'+(c.fin?' · 피니 도감에 들어갔어':c.g&&!c.fin?'':' · 프로필 꾸미기에서 바로 쓸 수 있어')+'</div><button class="btn" style="margin-top:12px;width:100%">'+(evPending()?'계속 오르기':'좋아!')+'</button></div></div>');
-  document.body.appendChild(sh);sh.querySelector(".btn").onclick=function(){sh.remove();if(evPending())evWalk(el,go);else{syncUp();eventTab();}};},450);return;}
+  document.body.appendChild(sh);sh.querySelector(".btn").onclick=function(){sh.remove();if(evPending())evWalk(el,go);else{syncUp();mtnTab();}};},450);return;}
  setTimeout(function(){evWalk(el,go);},r.msg.length?900:380);}
 function evMissions(){var e=ev(),b='<div class="small" style="margin:-8px 0 4px">오늘의 퀘스트를 깨면 1개당 1칸 · 지금까지 퀘스트로 '+(e.q||0)+'칸</div>';
  EVENT.ms.forEach(function(m){var r=evMs(m),full=r.done>=m.max;b+='<div class="qcard'+(full?' ok':'')+'"><div class="qc1"><span>'+m.t+'</span><span class="mrew">+'+m.c+'칸</span></div>'+(m.sub?'<div class="small">'+m.sub+'</div>':'')+
@@ -951,5 +960,101 @@ function duoTiles(){var i=ddayInfo(),stt=evState(),evOn=!(stt==="none"||stt==="e
  var e=ev(),pd=evPending();
  var evt='<button class="tile evt" id="evm"><img src="img/ev/winter.png" alt=""><span><b>겨울 산 오르기</b><small>'+(stt==="soon"?"12월 1일 시작!":e.pos>=EVENT.top?"🏁 정상 정복!":e.pos+"/"+EVENT.top+"칸")+'</small></span>'+(pd&&stt==="on"?'<span class="hbdot">+'+pd+'</span>':'')+'</button>';
  return '<div class="duo">'+dd+evt+'</div>';}
+/* ===== 2.8.0: 이벤트 허브 · 친구 초대 · 계정 복구 이메일 ===== */
+var EVSUB="hub";
+function eventTab(){TAB="event";if(EVSUB==="mtn")return mtnTab();if(EVSUB==="inv")return inviteTab();
+ var stt=evState(),e=ev(),mon=stt!=="none";
+ var h=topbar()+'<div class="home evhub">'+finny('이벤트 두 개 진행 중이야! 둘 다 챙겨 가자','wave')+
+ '<button class="evcard mtnc" id="evmt"'+(mon?'':' disabled')+'><img src="img/ev/winter.png" alt=""><span class="ect"><b>겨울 산 오르기</b><small>'+(!mon?'진행 중인 산행이 없어':stt==="soon"?'12월 1일 시작!':stt==="end"?'종료 · '+e.pos+'/'+EVENT.top+'칸':e.pos>=EVENT.top?'🏁 정상 정복!':e.pos+' / '+EVENT.top+'칸 · 퀘스트로 한 칸씩')+'</small>'+(mon&&stt!=="end"?'<span class="evbar"><i style="width:'+Math.round(e.pos/EVENT.top*100)+'%"></i></span>':'')+'</span>'+(evPending()&&stt==="on"?'<span class="hbdot">+'+evPending()+'</span>':'')+'</button>'+
+ '<button class="evcard invc" id="evin"><img src="img/finny_rw_gift.png" alt=""><span class="ect"><b>친구 초대 이벤트</b><small>친구가 내 아이디를 추천인으로 넣고 가입하면<br>💎2000 + ♾️ 무한 하트 5일!</small>'+(S.inv?'<span class="invn">👥 초대 '+S.inv.count+'명</span>':'')+'</span></button></div>';
+ var el=mount(h);var a=el.querySelector("#evmt");if(mon)a.onclick=function(){EVSUB="mtn";mtnTab();};
+ el.querySelector("#evin").onclick=function(){EVSUB="inv";inviteTab();};}
+function evBack(el){var tb=el.querySelector(".home");if(!tb)return;var b=$('<button class="evback" id="evbk">‹ 이벤트</button>');tb.insertBefore(b,tb.firstChild);b.onclick=function(){EVSUB="hub";eventTab();};}
+/* 친구 초대 */
+function inviteTab(){TAB="event";EVSUB="inv";
+ var cfg=S.inv||{cap:10,gems:2000,inf_min:7200,count:0,list:[]};
+ var gems=cfg.gems||2000,days=Math.round((cfg.inf_min||7200)/1440);
+ var h=topbar()+'<div class="home invp">'+
+ '<div class="invhd"><img src="img/finny_rw_gift.png" alt=""><div><b>친구 초대 이벤트</b><div class="small">친구가 가입할 때 <b>추천인 아이디</b>에 내 아이디를 넣으면 나한테 선물이 와!</div></div></div>'+
+ '<div class="invrw"><div><img class="ico" src="img/em/i_gem.png" alt=""><b>'+gems.toLocaleString()+'</b><small>보석</small></div><div><img class="ico" src="img/em/i_infinity.png" alt=""><b>'+days+'일</b><small>무한 하트</small></div></div>'+
+ '<div class="small" style="text-align:center;margin:-2px 0 10px">초대 1명마다 · 최대 '+(cfg.cap||10)+'명까지 받을 수 있어</div>';
+ if(!hasServer()||!loggedIn()){h+='<div class="goal" style="text-align:center"><b>로그인하면 내 추천인 아이디가 생겨</b><div class="small" style="margin:6px 0 10px">초대 보상은 로그인한 계정으로 들어와.</div><button class="btn blue" id="ilg">로그인 / 회원가입</button></div></div>';
+  var el0=mount(h);evBack(el0);el0.querySelector("#ilg").onclick=function(){authScreen("login");};return;}
+ h+='<div class="lbl">내 추천인 아이디</div><div class="invcode"><span id="icode">'+esc(S.acc.username)+'</span><button class="mini-btn ok" id="icp">복사</button></div>'+
+ '<button class="btn" id="ish">📨 친구한테 초대 메시지 보내기</button>'+
+ '<div class="lbl" style="margin-top:14px">👥 내가 초대한 친구 <span class="small" id="icnt">'+(S.inv?S.inv.count+' / '+(cfg.cap||10)+'명':'불러오는 중…')+'</span></div><div id="ilist" class="goal">'+invListHTML(S.inv)+'</div>'+
+ '<div class="goal small" style="margin-top:10px">📌 이렇게 하면 돼<br>1. 초대 메시지를 친구한테 보내기<br>2. 친구가 앱을 깔고 <b>회원가입</b>할 때 <b>추천인 아이디</b> 칸에 내 아이디 입력<br>3. 가입하자마자 둘이 자동으로 친구가 되고, 내 앱을 켜면 선물이 들어와 🎁</div></div>';
+ var el=mount(h);evBack(el);
+ el.querySelector("#icp").onclick=function(){copyText(S.acc.username,"추천인 아이디를 복사했어");};
+ el.querySelector("#ish").onclick=shareInvite;
+ rpc("my_invites",{p_token:S.acc.token}).then(function(r){if(!r)return;var old=S.inv&&S.inv.count;S.inv=r;save();if(TAB!=="event"||EVSUB!=="inv")return;
+  var c=document.getElementById("icnt"),l=document.getElementById("ilist");if(c)c.textContent=r.count+' / '+r.cap+'명';if(l)l.innerHTML=invListHTML(r);
+  if(old!==r.count)claimGrants();}).catch(function(e){var l=document.getElementById("ilist");if(l)l.innerHTML='<div class="small">'+(/my_invites|function|schema cache/.test(e.message)?'🛠️ 초대 기능은 곧 열려! 조금만 기다려 줘':esc(e.message))+'</div>';});}
+function invListHTML(r){if(!r)return '<div class="small">불러오는 중…</div>';if(!r.list||!r.list.length)return '<div class="small" style="text-align:center">아직 초대한 친구가 없어. 첫 번째 친구를 데려와 볼까?</div>';
+ return r.list.map(function(f){return '<div class="invrow"><b>'+esc(f.name)+'</b><span class="small">@'+esc(f.username)+' · '+esc(String(f.at||"").slice(5).replace("-","/"))+'</span><span class="invst'+(f.rw?'':' off')+'">'+(f.rw?'🎁 보상 받음':'보상 한도 초과')+'</span></div>';}).join("");}
+function inviteMsg(){return "[내신돌고래 🐬] 하루 5분 내신 복습 같이 하자!\n가입할 때 추천인 아이디에 '"+S.acc.username+"' 넣어 줘 🎁\n앱 받기(안드로이드·아이폰): https://naesindolphin.kro.kr";}
+function shareInvite(){var t=inviteMsg();
+ if(window.Store&&Store.shareText){Store.shareText(t);return;}
+ if(navigator.share){navigator.share({text:t}).catch(function(){});return;}
+ copyText(t,"초대 메시지를 복사했어. 카톡에 붙여 넣어 줘!");}
+function copyText(t,msg){
+ if(window.Store&&Store.copyText){Store.copyText(t);toast(msg);return;}
+ var done=function(){toast(msg);},fb=function(){var ta=document.createElement("textarea");ta.value=t;ta.style.position="fixed";ta.style.opacity="0";document.body.appendChild(ta);ta.select();try{document.execCommand("copy");done();}catch(e){toast("복사가 안 돼. 길게 눌러서 복사해 줘");}ta.remove();};
+ if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(t).then(done,fb);else fb();}
+/* 추천인 링크(?ref=)로 들어오면 가입 칸에 미리 채우기 */
+(function(){try{var m=/[?&]ref=([A-Za-z0-9_]{3,16})/.exec(location.search||"");if(m)window.REF_PREFILL=m[1];}catch(e){}})();
+/* --- 계정 복구 이메일 (Supabase Auth 이메일 OTP로 본인 확인) --- */
+function authApi(path,body){if(!hasServer())return Promise.reject(new Error("서버가 아직 설정되지 않았어"));
+ return fetch(S.surl.replace(/\/+$/,"")+"/auth/v1/"+path,{method:"POST",headers:{"apikey":S.skey,"Content-Type":"application/json"},body:JSON.stringify(body)})
+ .then(function(r){return r.text().then(function(t){var j={};try{j=t?JSON.parse(t):{};}catch(e){}if(!r.ok)throw new Error(otpErr(j.msg||j.error_description||j.message||t,r.status));return j;});});}
+function otpErr(m,st){m=String(m||"");var s=/after (\d+) seconds?/.exec(m);if(s)return s[1]+"초 뒤에 다시 보내 줘";
+ if(/expired|invalid|Token has/i.test(m))return "코드가 틀렸거나 시간이 지났어";
+ if(/rate limit|too many/i.test(m)||st===429)return "잠깐! 너무 자주 보냈어. 조금 있다 다시 해 줘";
+ if(/sending|smtp|email/i.test(m)&&st>=500)return "메일을 못 보냈어. 잠시 후 다시 해 줘";
+ if(/Signups not allowed|disabled/i.test(m))return "지금은 이메일 인증을 쓸 수 없어";
+ if(/valid email|format/i.test(m))return "이메일 주소를 확인해 줘";return m||"오류가 났어";}
+function rpcJwt(fn,body,jwt){var u=S.surl.replace(/\/+$/,"")+"/rest/v1/rpc/"+fn;var hd={"apikey":S.skey,"Content-Type":"application/json","Authorization":"Bearer "+jwt};
+ return fetch(u,{method:"POST",headers:hd,body:JSON.stringify(body)}).then(function(r){return r.text().then(function(t){if(!r.ok){var m=t;try{m=JSON.parse(t).message||t;}catch(e){}if(/login required/.test(m))m="로그인이 만료됐어. 다시 로그인해 줘";throw new Error(m);}return t?JSON.parse(t):null;});});}
+var EMRE=/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+/* 2단계 시트: 이메일 → 코드. onVerified(jwt,email)이 Promise를 돌려주면 끝날 때까지 기다림 */
+function otpSheet(o){var sh=$('<div class="sheet"><div class="sh-in otps"><div class="qt">'+o.title+'</div><div class="small" style="margin-bottom:10px">'+o.desc+'</div>'+(o.extra||'')+
+ '<input class="inp" id="oem" type="email" inputmode="email" autocomplete="email" placeholder="이메일 주소" value="'+esc(o.email||"")+'">'+
+ '<button class="btn" id="osd">인증 코드 받기</button><div id="ost2" style="display:none"><div class="small" id="omsg" style="margin:4px 0 8px"></div>'+
+ '<input class="inp" id="ocd" inputmode="numeric" autocomplete="one-time-code" maxlength="10" placeholder="메일로 온 숫자 코드">'+(o.after||'')+'<button class="btn" id="ook">'+(o.okText||"확인")+'</button><button class="linkbtn" id="ors">코드 다시 받기</button></div>'+
+ '<button class="linkbtn" id="ocx">닫기</button></div></div>');document.body.appendChild(sh);
+ var q=function(s){return sh.querySelector(s);},em="",busy=false,cd=0,tm=null;
+ var tick=function(){var r=q("#ors");if(!r)return;if(cd>0){r.disabled=true;r.textContent="코드 다시 받기 ("+cd+"초)";cd--;tm=setTimeout(tick,1000);}else{r.disabled=false;r.textContent="코드 다시 받기";}};
+ var send=function(){if(busy)return;em=q("#oem").value.trim().toLowerCase();if(!EMRE.test(em)){toast("이메일 주소를 확인해 줘");return;}if(o.pre&&o.pre()===false)return;
+  busy=true;q("#osd").disabled=true;authApi("otp",{email:em,create_user:true}).then(function(){busy=false;q("#osd").style.display="none";q("#oem").disabled=true;q("#ost2").style.display="";
+   q("#omsg").innerHTML="📨 <b>"+esc(em)+"</b>로 코드를 보냈어. 메일함(스팸함도!)을 확인해 줘";cd=60;clearTimeout(tm);tick();setTimeout(function(){try{q("#ocd").focus();}catch(e){}},200);})
+  .catch(function(e){busy=false;q("#osd").disabled=false;toast(e.message);});};
+ q("#osd").onclick=send;q("#ors").onclick=function(){q("#osd").style.display="none";busy=false;send();};
+ q("#ook").onclick=function(){if(busy)return;var c=q("#ocd").value.replace(/\D/g,"");if(c.length<6){toast("메일로 온 코드를 넣어 줘");return;}if(o.check&&o.check(q)===false)return;
+  busy=true;q("#ook").disabled=true;authApi("verify",{type:"email",email:em,token:c}).then(function(j){if(!j.access_token)throw new Error("인증에 실패했어");return o.onVerified(j.access_token,em,q);})
+  .then(function(){clearTimeout(tm);sh.remove();}).catch(function(e){busy=false;q("#ook").disabled=false;toast(e.message);});};
+ q("#ocx").onclick=function(){clearTimeout(tm);sh.remove();};return sh;}
+function emailSheet(done){if(!loggedIn()){toast("로그인이 필요해");return;}
+ otpSheet({title:"🔑 계정 복구 이메일",desc:"비밀번호를 잊었을 때 이 이메일로 코드를 받아서 새 비밀번호를 만들 수 있어. 친구들한테는 안 보여.",okText:"등록하기",
+  onVerified:function(jwt){return rpcJwt("set_recovery_email",{p_token:S.acc.token},jwt).then(function(r){S.acc.hasEm=true;S.acc.em=maskEm(r&&r.email);save();toast("복구 이메일 등록 완료 ✅");if(done)done();});}});}
+function maskEm(e){e=String(e||"");var p=e.split("@");if(p.length<2)return e;var a=p[0];return a.slice(0,2)+new Array(Math.max(a.length-2,1)+1).join("*")+"@"+p[1];}
+function forgotSheet(prefill){
+ otpSheet({title:"🔑 비밀번호 재설정",desc:"계정에 등록해 둔 <b>복구 이메일</b>로 코드를 받아서 새 비밀번호를 만들어. 복구 이메일을 등록 안 했다면 관리자한테 문의해 줘.",
+  extra:'<input class="inp" id="ofu" autocapitalize="off" autocomplete="username" placeholder="아이디" value="'+esc(prefill||"")+'">',
+  after:'<input class="inp" id="onp" type="password" autocomplete="new-password" placeholder="새 비밀번호 (6자 이상)"><input class="inp" id="onp2" type="password" autocomplete="new-password" placeholder="새 비밀번호 확인">',
+  okText:"비밀번호 바꾸기",
+  pre:function(){var u=document.getElementById("ofu");if(!u||!u.value.trim()){toast("아이디를 넣어 줘");return false;}u.disabled=true;},
+  check:function(q){var p=q("#onp").value,p2=q("#onp2").value;if(p.length<6){toast("비밀번호는 6자 이상");return false;}if(p!==p2){toast("비밀번호 확인이 달라");return false;}},
+  onVerified:function(jwt,em,q){var u=q("#ofu").value.trim(),p=q("#onp").value;
+   return rpcJwt("reset_password_email",{p_username:u,p_new:p},jwt).then(function(r){toast("비밀번호를 바꿨어! 바로 로그인할게");
+    return rpc("login",{p_username:(r&&r.username)||u,p_password:p}).then(function(lr){afterLogin(lr);S.acc.hasEm=true;save();home();});});}});}
+/* 복구 이메일 미등록 알림(한 번만) */
+function emailNag(){if(!hasServer()||!loggedIn()||S.emNag)return;
+ rpc("my_account",{p_token:S.acc.token}).then(function(r){if(!r||!loggedIn())return;S.acc.hasEm=!!r.has_email;S.acc.em=r.email||"";save();if(r.has_email){S.emNag=1;save();return;}
+  whenFree(function(){if(S.emNag||!loggedIn())return;S.emNag=1;save();
+   var sh=$('<div class="sheet"><div class="sh-in" style="text-align:center"><img class="mascot pop" src="img/finny_wave.png" alt=""><div class="qt">계정 복구 이메일을 등록해 줘!</div><div class="small" style="margin:6px 0 12px">비밀번호를 잊어버려도 이메일로 코드를 받아서 다시 만들 수 있어. 1분이면 끝나 🔑</div><button class="btn" id="ngo">지금 등록하기</button><button class="linkbtn" id="nlt">나중에 (프로필 설정에서 할 수 있어)</button></div></div>');
+   document.body.appendChild(sh);sh.querySelector("#ngo").onclick=function(){sh.remove();emailSheet(function(){if(TAB==="me")myProfile();});};sh.querySelector("#nlt").onclick=function(){sh.remove();};});})
+ .catch(function(){});}
+function accEmailHTML(){if(!loggedIn())return "";var has=S.acc.hasEm;
+ return '<div class="goal emrow"><span><b>🔑 계정 복구 이메일</b><div class="small">'+(has?esc(S.acc.em||"등록됨")+' · 비밀번호를 잊으면 여기로 코드가 와':'<span style="color:var(--r)">아직 등록 안 했어</span> · 비밀번호를 잊었을 때 필요해')+'</div></span><button class="mini-btn'+(has?'':' ok')+'" id="emb">'+(has?'바꾸기':'등록')+'</button></div>';}
 setTimeout(function(){if(window.hideSplash)hideSplash();},Math.max(0,1500-(Date.now()-(window.SPLASH_T0||0))));
-load();applyDark();if(!loggedIn()&&!S.skipAuth)authScreen("login");else home();setTimeout(function(){checkUpdate(false);claimGrants();pollPokes();nativeSync();checkNotice();checkBadges();leagueReward();},1200);
+load();applyDark();setTimeout(function(){[checkUpdate,claimGrants,pollPokes,nativeSync,checkNotice,checkBadges,leagueReward].forEach(function(f){try{f(false);}catch(e){}});setTimeout(emailNag,2500);},1200);if(!loggedIn()&&!S.skipAuth)authScreen("login");else home();

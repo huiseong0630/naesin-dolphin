@@ -432,6 +432,36 @@ html.dark .mib{background:#161b22;box-shadow:0 3px 0 #1e3a8a;color:#93c5fd}html.
 html.dark .qstep,html.dark .qst1{background:#172554;color:#93c5fd}html.dark .qevt{background:linear-gradient(135deg,#0c2a43,#172554);color:#bfdbfe;box-shadow:0 4px 0 #1e3a8a}html.dark .qevt small{color:#93c5fd}
 .mtc.fc{width:52px;height:52px;background:#fff;border-color:#93c5fd}.mtc.fc .mti.fin{width:46px;height:46px}.mtc.fc.pass{background:#dbeafe}html.dark .mtc.fc{background:#161b22;border-color:#1e3a8a}
 .qrow .qbox{white-space:nowrap;letter-spacing:0;display:flex;gap:2px}.qrow b{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis}.qevt b{font-size:14px}
+
+/* 2.8.0 이벤트 허브 · 친구 초대 · 복구 이메일 */
+.evhub .evcard{position:relative;display:flex!important;flex-direction:row!important;align-items:center;gap:12px;width:100%;text-align:left;border:2px solid var(--line);border-bottom-width:5px;border-radius:20px;padding:14px;margin:0 0 12px;background:#fff;font:inherit;color:var(--ink)}
+.evhub .evcard>img{width:72px;height:72px;object-fit:contain;flex:none}.evhub .evcard .ect img{width:1.15em;height:1.15em;vertical-align:-3px}
+.evhub .evcard .ect{display:flex;flex-direction:column;gap:4px;flex:1;min-width:0}
+.evhub .evcard b{font-size:18px}.evhub .evcard small{font-size:13px;color:var(--sub);line-height:1.45}
+.evhub .evcard .evbar{margin-top:4px}
+.evhub .mtnc{background:linear-gradient(160deg,#e0f2fe,#f8fbff);border-color:#bfdbfe}
+.evhub .invc{background:linear-gradient(160deg,#fff1f2,#fffaf0);border-color:#fecdd3}
+.evhub .evcard[disabled]{opacity:.55}
+.evhub .evcard .hbdot{position:absolute;top:10px;right:12px}
+.invn{align-self:flex-start;margin-top:4px;font-size:12px;font-weight:800;background:#fff;border:2px solid #fecdd3;border-radius:999px;padding:2px 10px;color:#be123c}
+.evback{display:block;text-align:left;border:none;background:none;color:var(--b);font:inherit;font-weight:800;font-size:15px;padding:4px 2px 10px;cursor:pointer}
+.invhd{display:flex;gap:12px;align-items:center;background:linear-gradient(160deg,#fff1f2,#fffaf0);border:2px solid #fecdd3;border-radius:18px;padding:12px 14px;margin-bottom:12px}
+.invhd img{width:76px;height:76px;object-fit:contain;flex:none}.invhd>div>b{font-size:19px}
+.invrw{display:flex;gap:10px;margin-bottom:8px}
+.invrw>div{flex:1;display:flex;flex-direction:column;align-items:center;gap:2px;background:var(--soft);border-radius:16px;padding:12px 6px}
+.invrw .ico{width:34px;height:34px}.invrw b{font-size:22px}.invrw small{font-size:12px;color:var(--sub)}
+.invcode{display:flex;align-items:center;justify-content:space-between;gap:10px;border:2px dashed #fb7185;border-radius:16px;padding:12px 14px;margin-bottom:8px;background:#fff}
+.invcode span{font-size:22px;font-weight:900;letter-spacing:.5px;word-break:break-all}
+.invrow{display:flex;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid var(--line)}.invrow:last-child{border-bottom:none}
+.invrow .small{flex:1}.invst{font-size:12px;font-weight:800;color:#be123c}.invst.off{color:var(--sub)}
+.emrow .mini-btn{flex:none;white-space:nowrap}.emrow{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:10px}
+.refhint{text-align:left;margin:-4px 2px 8px}
+.otps .inp{margin-bottom:8px}
+html.dark .evhub .evcard,html.dark .invcode{background:#1b1f24;color:#e6e8eb;border-color:#2d333b}
+html.dark .evhub .mtnc{background:linear-gradient(160deg,#0c2a43,#111827);border-color:#1e3a5f}
+html.dark .evhub .invc,html.dark .invhd{background:linear-gradient(160deg,#3a1420,#1b1f24);border-color:#5b2333}
+html.dark .invrw>div{background:#1b1f24}html.dark .invn{background:#1b1f24;border-color:#5b2333;color:#fda4af}
+html.dark .invcode{border-color:#fb7185}html.dark .invrow{border-color:#2d333b}html.dark .evback{color:#9cc2ff}
 </style>
 <script src="emo.js"></script>
 </head>
