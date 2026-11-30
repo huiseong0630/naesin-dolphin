@@ -228,8 +228,10 @@ function cgTerms(uid){var seen={},out=[];function add(a,q,e){a=String(a||"").tri
  return out;}
 function cgBase(a){return String(a).replace(/\([^)]*\)/g,"").replace(/\s+/g," ").trim();}
 function cgWords(a){return cgBase(a).split(/[\s·,]+/).map(function(w){return w.replace(/(을|를|은|는|이|가|의|에|와|과|로|으로|한|통한)$/,"");}).filter(function(w){return w.length>=2;});}
-function cgLinked(t,z){if(!t||!z||t===z)return true;var A=cgBase(t.a),B=cgBase(z.a);if(A===B||(A.length>=2&&B.length>=2&&(A.indexOf(B)>=0||B.indexOf(A)>=0)))return true;
- if(A.length>=2&&String(z.q).indexOf(A)>=0)return true;if(B.length>=2&&String(t.q).indexOf(B)>=0)return true;
+var CGLINK=[["국회 간선","국회에서 간접 선출"],["2·4 정치 파동","2·4 파동"],["좌우 합작 7원칙","좌우 합작 위원회"],["부통령 당선","장면 정부"],["남한 농지 개혁","농지 개혁법"]];
+function cgLinked(t,z){if(!t||!z||t===z)return true;var A=cgBase(t.a).replace(/\s/g,""),B=cgBase(z.a).replace(/\s/g,""),tq=String(t.q).replace(/\s/g,""),zq=String(z.q).replace(/\s/g,"");if(A===B||(A.length>=2&&B.length>=2&&(A.indexOf(B)>=0||B.indexOf(A)>=0)))return true;
+ if(CGLINK.some(function(p){var a=p[0].replace(/\s/g,""),b=p[1].replace(/\s/g,"");return (A===a&&B===b)||(A===b&&B===a);}))return true;
+ if(A.length>=2&&zq.indexOf(A)>=0)return true;if(B.length>=2&&tq.indexOf(B)>=0)return true;
  function hit(ws,txt){return ws.filter(function(w){return String(txt).indexOf(w)>=0;}).length;}
  var wa=cgWords(t.a),wb=cgWords(z.a);if(wb.length&&hit(wb,t.q)>=Math.min(2,wb.length))return true;if(wa.length&&hit(wa,z.q)>=Math.min(2,wa.length))return true;return false;}
 function cgCat(t){if(t._c)return t._c;var q=String(t.q).replace(/\([^)]*\)/g,"").replace(/[.\s]+$/,""),a=String(t.a),R=[["why",/(이유|원인|배경|계기|결과|영향|목적)$/],["pl",/(지역|곳|땅|섬|도시|지방)$/],["na",/(국가|나라)$/],["per",/(지휘관|인물|사람|대통령|지도자|총리|장군|의사|열사|선생)$/],["ev",/(전쟁|사건|전투|운동|혁명|항쟁|참변|학살|봉기|의거|회담|회의|시위|파업|사변|정변|투쟁|변)$/],["law",/(법|법령|조약|협정|정책|제도|개혁|헌법|선언|원칙|조치|계획|체제)$/],["org",/(단체|조직|부대|정당|군|군대|당|기구|세력|정부|위원회|기관|회|단|대|연맹|동맹)$/]],c="";if(/ · /.test(q))q="";
