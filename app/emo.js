@@ -19,13 +19,14 @@ var C24UR="U+20-7E,U+A2-A3,U+A5,U+B7,U+E3F,U+2018-2019,U+201C-201D,U+2025-2026,U
 var FONTS=[{id:"",n:"시스템 글꼴"},
  {id:"pre",n:"프리텐다드",ff:"'Pretendard Variable'",css:"https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css"},
  {id:"tmon",n:"티머니 둥근바람",ff:"TmoneyRoundWind",fc:[["noonfonts_20-07@1.0/TmoneyRoundWindRegular.woff","100 600"],["noonfonts_20-07@1.0/TmoneyRoundWindExtraBold.woff","601 900"]]},
- {id:"c24",n:"카페24 써라운드 (기본)",ff:"Cafe24Ssurround",fc:[["noonfonts_2105_2@1.0/Cafe24Ssurround.woff","100 900"]],ur:C24UR},
+ {id:"nbg",n:"나눔바른고딕 (기본)",ff:"NanumBarunGothic",fc:[["https://cdn.jsdelivr.net/npm/typeface-nanum-barun-gothic@1.0.0/NanumBarunGothic.woff2","100 600"],["https://cdn.jsdelivr.net/npm/typeface-nanum-barun-gothic@1.0.0/NanumBarunGothicBold.woff2","601 900"]]},
+ {id:"c24",n:"카페24 써라운드",ff:"Cafe24Ssurround",fc:[["noonfonts_2105_2@1.0/Cafe24Ssurround.woff","100 900"]],ur:C24UR},
  {id:"nsr",n:"나눔스퀘어라운드",ff:"NanumSquareRound",fc:[["noonfonts_two@1.0/NanumSquareRound.woff","100 900"]]},
  {id:"gm",n:"지마켓 산스",ff:"GmarketSans",fc:[["noonfonts_2001@1.1/GmarketSansMedium.woff","100 600"],["noonfonts_2001@1.1/GmarketSansBold.woff","601 900"]]},
  {id:"jal",n:"여기어때 잘난체",ff:"yg-jalnan",fc:[["noonfonts_four@1.2/JalnanOTF00.woff","100 900"]]},
  {id:"aggro",n:"어그로체",ff:"SBAggroB",fc:[["noonfonts_2108@1.1/SBAggroB.woff","100 900"]]},
  {id:"pop",n:"ONE 모바일 POP",ff:"ONE-Mobile-POP",fc:[["noonfonts_2105_2@1.0/ONE-Mobile-POP.woff","100 900"]]}];
-function fontCSS(f){if(!f||!f.fc)return "";return f.fc.map(function(c){return "@font-face{font-family:'"+f.ff+"';src:url('"+NN+c[0]+"') format('woff');font-weight:"+c[1]+";font-display:swap;unicode-range:"+(f.ur||"U+0000-218F,U+2200-10FFFF")+"}";}).join("");}
+function fontCSS(f){if(!f||!f.fc)return "";return f.fc.map(function(c){return "@font-face{font-family:'"+f.ff+"';src:url('"+(/^https?:/.test(c[0])?c[0]:NN+c[0])+"') format('"+(/\.woff2$/.test(c[0])?"woff2":"woff")+"');font-weight:"+c[1]+";font-display:swap;unicode-range:"+(f.ur||"U+0000-218F,U+2200-10FFFF")+"}";}).join("");}
 function applyFont(id){var f=FONTS.filter(function(x){return x.id===(id||"");})[0]||FONTS[0];var d=document;
  ["ffst","fflk"].forEach(function(k){var o=d.getElementById(k);if(o)o.parentNode.removeChild(o);});
  if(f.css){var l=d.createElement("link");l.id="fflk";l.rel="stylesheet";l.href=f.css;d.head.appendChild(l);}
