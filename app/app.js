@@ -1,3 +1,4 @@
+if(typeof LKF==="undefined")var LKF={};
 /* ===== 내신돌고래 ===== */
 var APP_VER="2.10.0";
 function icon(n,cls){return '<img class="ico '+(cls||"")+'" src="img/'+(n.indexOf("/")>0?n:"ic/"+n)+'.png" alt="">';}
@@ -283,7 +284,7 @@ function cgYr(t,z){var Y=/1[89][0-9]{2}|20[0-9]{2}/g,a=(String(t.a).match(Y)||[]
 function cgCat(t){if(t._c)return t._c;var q=String(t.q).replace(/\([^)]*\)/g,"").replace(/[.\s]+$/,""),a=String(t.a),R=[["why",/(이유|원인|배경|계기|결과|영향|목적)$/],["pl",/(지역|곳|땅|섬|도시|지방)$/],["na",/(국가|나라)$/],["per",/(지휘관|인물|사람|대통령|지도자|총리|장군|의사|열사|선생)$/],["ev",/(전쟁|사건|전투|운동|혁명|항쟁|참변|학살|봉기|의거|회담|회의|시위|파업|사변|정변|투쟁|변)$/],["law",/(법|법령|조약|협정|정책|제도|개혁|헌법|선언|원칙|조치|계획|체제)$/],["org",/(단체|조직|부대|정당|군|군대|당|기구|세력|정부|위원회|기관|회|단|대|연맹|동맹)$/]],c="";if(/ · /.test(q))q="";
  R.some(function(r){if(r[1].test(q)){c=r[0];return true;}});if(!c)R.some(function(r){if(r[0]!=="why"&&r[1].test(a)){c=r[0];return true;}});return t._c=c||"etc";}
 function cgPath(uid){if(CGP[uid])return CGP[uid];var T=cgTerms(uid),out=[];if(T.length<4||isIntro(uid)){CGP[uid]=out;return out;}
- T=T.slice(0,25);var gs=[],k=Math.max(T.length>=6?3:1,Math.round(T.length/5)),i=0;for(var q=0;q<k;q++){var e=Math.round((q+1)*T.length/k);gs.push(T.slice(i,e));i=e;}
+ var LF=LKF["c:"+uid];T=T.slice(0,LF?LF[2]:25);var gs=[],k=LF?LF[0]:Math.max(T.length>=6?3:1,Math.round(T.length/5)),i=0;for(var q=0;q<k;q++){var e=Math.round((q+1)*T.length/k);gs.push(T.slice(i,e));i=e;}
  function near(t,z){return cgLinked(t,z)||cgYr(t,z);}
  var SIB=null;function sib(){if(SIB)return SIB;SIB=[];nearUnits(uid,2).forEach(function(u){if(u!==uid)SIB=SIB.concat(cgTerms(u));});return SIB;}
  var CRS=null;function crs(){if(CRS)return CRS;CRS=[];var c=UNIT_OF[uid];Object.keys(UNIT_OF).forEach(function(u){if(u!==uid&&UNIT_OF[u]===c&&!isIntro(u))CRS=CRS.concat(cgTerms(u));});return CRS;}
@@ -312,13 +313,13 @@ var CLSP=false;function introPath(){if(!CLSP){CLSP=true;CL.forEach(function(l){l
  nodes.push({t:"chest"});nodes.push({t:"trophy",items:acc.slice()});return nodes;}
 function buildPath(key){var uid=baseId(key),all=unitItems(uid);if(isCg(key))return cgPath(uid);if(isIntro(uid))return isAdv(key)?[]:introPath();
  if(isAdv(key)){var has3=all.some(function(x){return x.lv>=3;}),hard=isX(key)?all.filter(function(x){return x.lv>=3;}):all.filter(function(x){return has3?x.lv===2:x.lv>=2;}).sort(function(a,b){return (a.lv||1)-(b.lv||1);});if(!hard.length)return [];var xx=isX(key)?1:0;
-  var k=Math.max(1,Math.ceil(hard.length/4)),nodes=[],size=hard.length/k;
+  var k=LKF[key]?LKF[key][0]:Math.max(1,Math.ceil(hard.length/4)),nodes=[],size=hard.length/k;
   var mid=k>=2?Math.ceil(k/2):-1;
   for(var i=0;i<k;i++){if(i===mid)nodes.push({t:"chest",adv:1,xx:xx,tier:xx?3:1});nodes.push({t:"lesson",adv:1,xx:xx,n:i+1,of:k,items:hard.slice(Math.round(i*size),Math.round((i+1)*size))});}
   nodes.push({t:"chest",adv:1,xx:xx,tier:xx?4:2});
   nodes.push({t:"trophy",adv:1,xx:xx,items:xx?hard.concat(shuf(all.filter(function(x){return x.lv===2;})).slice(0,6)):hard.concat(shuf(all.filter(function(x){return !(x.lv>=2);})).slice(0,6))});return nodes;}
  var items=all.filter(function(x){return !(x.lv>=2);}),n=items.length;if(!n)return [];
- var k=Math.max(1,Math.min(6,Math.round(n/6))),nodes=[],size=n/k;
+ var k=LKF[key]?LKF[key][0]:Math.max(1,Math.min(6,Math.round(n/6))),nodes=[],size=n/k;
  for(var i=0;i<k;i++){var a0=Math.round(i*size),b0=Math.round((i+1)*size);
   nodes.push({t:"lesson",n:i+1,of:k,items:items.slice(a0,b0)});
   if((i+1)%2===0&&i<k-1)nodes.push({t:"review",items:items.slice(0,b0)});}
@@ -492,7 +493,7 @@ function startNode(key,i){regen();if(!infOn()&&S.hearts<=0){toast("하트가 없
   if(i<done){var mine={};nd.items.forEach(function(x){mine[x.id]=1;});var pool=[];path.forEach(function(p,j){if(j<done&&p.t==="lesson"&&j!==i)pool=pool.concat(p.items);});
    var a1=pickFresh(nd.items,pool.length?4:8);a1.forEach(function(x){mine[x.id]=1;});q=a1.concat(pickFresh(pool.concat(nd.items),8-a1.length,mine));}
   else{var own={};nd.items.forEach(function(x){own[x.id]=1;});var prev=[];path.forEach(function(p,j){if(j<i&&p.t==="lesson")prev=prev.concat(p.items);});
-   q=nd.items.concat(pickFresh(prev,Math.min(2,prev.length),own));}}
+   var cap=LKF[key]?Math.max(LKF[key][1],isAdv(key)?4:6):999;q=(nd.items.length>cap?pickFresh(nd.items,cap):nd.items.slice()).concat(pickFresh(prev,Math.min(2,prev.length),own));}}
  else if(nd.t==="review")q=pickFresh(noSkip(nd.items).length?noSkip(nd.items):nd.items,8);
  else q=pickFresh(noSkip(nd.items).length>=6?noSkip(nd.items):nd.items,12);
  q=shuf(q);L={uid:baseId(key),key:key,node:i,ntype:nd.t,practice:false,q:q,i:0,total:q.length,done:0,xp:0,retry:{},combo:S.combo||0};render();}
