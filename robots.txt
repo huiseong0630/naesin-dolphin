@@ -1,0 +1,6 @@
+# 내신돌고래 홈페이지 검색로봇 허용
+User-agent: Yeti
+Allow: /
+
+User-agent: *
+Allow: /
