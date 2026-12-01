@@ -1295,7 +1295,7 @@ function shareCard(o){var c=document.createElement("canvas");c.width=1080;c.heig
  g.fillStyle="#fff";rr(80,520,920,640,48);g.fill();
  if(o._noimg){g.font="260px sans-serif";g.textAlign="center";g.fillText("🐬",540,420);fin();}else{var im=new Image();im.onload=function(){g.drawImage(im,340,120,400,400);fin();};im.onerror=fin;im.src="img/finny_"+(o.mood||"cheer")+".png";}
  function fin(){g.textAlign="center";g.fillStyle="#1f2328";g.font="900 84px sans-serif";g.fillText(o.title,540,660);g.font="700 54px sans-serif";g.fillStyle="#374151";(o.lines||[]).forEach(function(l,k){g.fillText(l,540,790+k*90);});
-  g.fillStyle="#fff";g.font="900 64px sans-serif";g.fillText("내신돌고래 🐬",540,1240);g.font="600 40px sans-serif";g.fillText("naesindolphin.kro.kr",540,1300);
+  g.fillStyle="#fff";g.font="900 64px sans-serif";g.fillText("내신돌고래 🐬",540,1240);g.font="600 40px sans-serif";g.fillText("naesindolphin.co.kr",540,1300);
   var d;try{d=c.toDataURL("image/png");}catch(e){if(!o._noimg){o._noimg=1;shareCard(o);}return;}
   try{if(window.Store&&Store.shareImage&&Store.shareImage(d.split(",")[1]))return;}catch(e){}
   c.toBlob(function(b){var f=new File([b],"naesin-dolphin.png",{type:"image/png"});if(navigator.canShare&&navigator.canShare({files:[f]})){navigator.share({files:[f],title:"내신돌고래"}).catch(function(){});return;}
@@ -1573,7 +1573,7 @@ function inviteTab(){TAB="event";EVSUB="inv";
   if(old!==r.count)claimGrants();}).catch(function(e){var l=document.getElementById("ilist");if(l)l.innerHTML='<div class="small">'+(/my_invites|function|schema cache/.test(e.message)?'🛠️ 초대 기능은 곧 열려! 조금만 기다려 줘':esc(e.message))+'</div>';});}
 function invListHTML(r){if(!r)return '<div class="small">불러오는 중…</div>';if(!r.list||!r.list.length)return '<div class="small" style="text-align:center">아직 초대한 친구가 없어. 첫 번째 친구를 데려와 볼까?</div>';
  return r.list.map(function(f){return '<div class="invrow"><b>'+esc(f.name)+'</b><span class="small">@'+esc(f.username)+' · '+esc(String(f.at||"").slice(5).replace("-","/"))+'</span><span class="invst'+(f.rw?'':' off')+'">'+(f.rw?'🎁 보상 받음':'보상 한도 초과')+'</span></div>';}).join("");}
-function inviteMsg(){return "[내신돌고래 🐬] 하루 5분 내신 복습 같이 하자!\n가입할 때 추천인 아이디에 '"+S.acc.username+"' 넣어 줘 🎁\n앱 받기(안드로이드·아이폰): https://naesindolphin.kro.kr";}
+function inviteMsg(){return "[내신돌고래 🐬] 하루 5분 내신 복습 같이 하자!\n가입할 때 추천인 아이디에 '"+S.acc.username+"' 넣어 줘 🎁\n앱 받기(안드로이드·아이폰): https://naesindolphin.co.kr";}
 function shareInvite(){var t=inviteMsg();
  if(window.Store&&Store.shareText){Store.shareText(t);return;}
  if(navigator.share){navigator.share({text:t}).catch(function(){});return;}
