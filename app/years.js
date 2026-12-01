@@ -106,6 +106,8 @@ var EV=[
 ["s43",1948,8,"대한민국 정부 수립"],
 ["s43",1950,6,"6·25 전쟁 발발"]
 ];
+/* 2.10.1 섹션 재구성: 예전 06~15 단원 사건은 연도로 시대별 파트(p1~p5)에 */
+EV.forEach(function(e){if(/^(06|07|08|09|10|11|12|13|14|15)$/.test(e[0])){var y=e[1]+(e[2]||0)/12;e[0]=y<1960.5?"p1":y<1972.7?"p2":y<1979.95?"p3":y<1987.9?"p4":"p5";}});
 var EVC={};EV.forEach(function(e){if(!EVC[e[3]])EVC[e[3]]={};if(e[4])EVC[e[3]][e[4]]=1;});
 function evPool(units){var seen={},out=[];EV.forEach(function(e){if(units.indexOf(e[0])<0)return;var k=e[3];if(seen[k])return;seen[k]=1;out.push({y:e[1],m:e[2],t:e[3],c:EVC[k]});});return out;}
 function evSameChain(a,b){for(var k in a.c)if(b.c[k])return true;return false;}
