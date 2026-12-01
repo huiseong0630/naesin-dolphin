@@ -608,17 +608,36 @@ function nodeCard(key,i){var nodes=buildPath(key),nd=nodes[i],done=pathDone(key)
 /* 테스트 버전(2.10.1.t1 등)은 같은 번호의 정식 버전보다 낮게, t 번호끼리는 숫자로 비교 */
 function verCmp(a,b){var ta=String(a).split("."),tb=String(b).split(".");var x=ta.slice(0,3).map(Number),y=tb.slice(0,3).map(Number);for(var i=0;i<3;i++){var d=(x[i]||0)-(y[i]||0);if(d)return d>0?1:-1;}var pa=ta[3]?parseInt(String(ta[3]).replace(/\D/g,""),10)||0:-1,pb=tb[3]?parseInt(String(tb[3]).replace(/\D/g,""),10)||0:-1;if(pa===pb)return 0;if(pa<0)return 1;if(pb<0)return -1;return pa>pb?1:-1;}
 function openUrl(u){try{if(window.Store&&Store.openUrl){Store.openUrl(u);return;}}catch(e){}window.open(u,"_blank");}
-function checkUpdate(manual){if(!window.Store){if(manual)toast("웹앱은 열 때마다 자동으로 최신 버전이야 ✅");return;}if(!hasServer()){if(manual)toast("서버 설정이 없어");return;}
- rpc("app_latest",{}).then(function(v){if(!v||!v.version)return;
-  if(verCmp(v.version,APP_VER)<=0){if(manual)toast("최신 버전이야 ("+APP_VER+") ✅");return;}
-  nfAdd("n","up"+v.version,"새 버전 "+v.version+" 나왔어!",v.notes||"",{act:"up"});
+function checkUpdate(manual){
+ var isWeb=!window.Store;
+ if(!hasServer()){if(manual)toast("서버 설정이 없어");return;}
+ rpc("app_latest",{}).then(function(v){
+  if(!v||!v.version)return;
+  var cmp=verCmp(v.version,APP_VER),seenKey="hsk_update_seen_"+v.version;
+  if(isWeb){
+   if(cmp<0)return;
+   if(cmp===0){try{if(localStorage.getItem(seenKey)){if(manual)toast("이미 확인한 업데이트 소식이야 ✅");return;}}catch(e){}}
+  }else if(cmp<=0){if(manual)toast("최신 버전이야 ("+APP_VER+") ✅");return;}
+  nfAdd("n","up"+v.version,(isWeb&&cmp===0?v.version+" 업데이트 소식":"새 버전 "+v.version+" 나왔어!"),v.notes||"",{act:"up"});
   if(document.getElementById("upsh"))return;
-  var show=function(){if(document.getElementById("upsh"))return;
-  var sh=$('<div class="sheet" id="upsh"><div class="sh-in" style="text-align:center"><img class="mascot pop" src="img/finny_wave.png" alt=""><div class="nct" style="color:var(--ink)">새 버전 '+esc(v.version)+' 나왔어!</div><div class="small">지금 버전 '+APP_VER+'</div>'+(v.notes?'<div class="bubble solo" style="text-align:left">'+esc(v.notes)+'</div>':'')+
-   (v.url?'<button class="btn" id="up">업데이트 받으러 가기</button>':'<div class="goal small">다운로드 링크 준비 중이야. 새 APK를 받으면 덮어서 설치해 줘 (기록 유지)</div>')+'<button class="btn ghost" id="later">나중에</button></div></div>');
-  document.body.appendChild(sh);var up=sh.querySelector("#up");if(up)up.onclick=function(){openUrl(v.url);};
-  sh.querySelector("#later").onclick=function(){sh.remove();};};
-  if(manual)show();else whenFree(show);}).catch(function(e){if(manual)toast(e.message);});}
+  var show=function(){
+   if(document.getElementById("upsh"))return;
+   if(isWeb&&cmp===0){try{localStorage.setItem(seenKey,"1");}catch(e){}}
+   var title=isWeb&&cmp===0?"새 업데이트 소식!":"새 버전 "+esc(v.version)+" 나왔어!";
+   var sub=isWeb&&cmp===0?"현재 웹앱 버전 "+APP_VER:"지금 버전 "+APP_VER;
+   var action=isWeb
+    ?(cmp>0?'<button class="btn" id="up">최신 웹앱 불러오기</button>':'<div class="goal small">웹앱에 최신 업데이트가 적용됐어. 아래 변경 내용을 확인해 봐!</div>')
+    :(v.url?'<button class="btn" id="up">업데이트 받으러 가기</button>':'<div class="goal small">다운로드 링크 준비 중이야. 새 APK를 받으면 덮어서 설치해 줘 (기록 유지)</div>');
+   var closeLabel=isWeb&&cmp===0?"확인했어":"나중에";
+   var sh=$('<div class="sheet" id="upsh"><div class="sh-in" style="text-align:center"><img class="mascot pop" src="img/finny_wave.png" alt=""><div class="nct" style="color:var(--ink)">'+title+'</div><div class="small">'+sub+'</div>'+(v.notes?'<div class="bubble solo" style="text-align:left;white-space:pre-line">'+esc(v.notes)+'</div>':'')+action+'<button class="btn ghost" id="later">'+closeLabel+'</button></div></div>');
+   document.body.appendChild(sh);
+   var up=sh.querySelector("#up");
+   if(up)up.onclick=function(){if(isWeb)location.reload();else if(v.url)openUrl(v.url);};
+   sh.querySelector("#later").onclick=function(){sh.remove();};
+  };
+  if(manual)show();else whenFree(show);
+ }).catch(function(e){if(manual)toast(e.message);});
+}
 /* 앱을 백그라운드에서 다시 열 때도 업데이트 확인 (30분에 한 번) */
 document.addEventListener("visibilitychange",function(){if(!online())return;if(document.visibilityState==="hidden"){if(PULLED){clearTimeout(syncT);rpc("save_progress",{p_token:S.acc.token,p_data:snapshot()}).catch(function(){});}}else pullCloud(false);});
 var UPCHK=Date.now();document.addEventListener("visibilitychange",function(){if(document.visibilityState!=="visible")return;setTimeout(function(){checkUpdate(false);emailNag();},900);if(Date.now()-UPCHK<30*60000)return;UPCHK=Date.now();setTimeout(function(){checkNotice();claimGrants();},800);});
