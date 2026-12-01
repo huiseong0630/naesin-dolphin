@@ -16,7 +16,6 @@
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:image" content="https://naesindolphin.co.kr/og.png?v=26">
 <meta name="description" content="아이폰은 사파리에서 열고 공유 → 홈 화면에 추가! 하루 5분 한국사·통합사회 내신 복습">
-
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -51,7 +50,7 @@ button{font-family:inherit}
 .prog{flex:1;height:16px;background:var(--line);border-radius:8px;overflow:hidden}
 .prog i{display:block;height:100%;background:var(--g);border-radius:8px;transition:width .3s}
 .hearts{font-weight:800;color:var(--r);white-space:nowrap}
-.qa{flex:1;padding:6px 18px 190px}.oorlink{position:fixed;left:0;right:0;bottom:calc(96px + env(safe-area-inset-bottom));border:0;background:none;color:#9ca3af;font-size:13px;font-weight:700;padding:8px;text-align:center}html.dark .oorlink{color:#6b7280}
+.qa{flex:1;padding:6px 18px 190px}.qa:has(+.oorlink){padding-bottom:4px}.oorlink{position:static;display:block;margin:0 auto calc(186px + env(safe-area-inset-bottom));border:0;background:none;color:#9ca3af;font-size:13px;font-weight:700;padding:8px;text-align:center}html.dark .oorlink{color:#6b7280}
 .tag{display:inline-block;font-size:12px;font-weight:800;color:var(--b);background:#e8f0fe;border-radius:8px;padding:3px 8px;margin-bottom:10px}
 .qt{font-size:19px;font-weight:800;line-height:1.45;margin-bottom:16px;word-break:keep-all}
 .opt{display:block;width:100%;text-align:left;padding:14px;margin:9px 0;border:2px solid var(--line);border-bottom-width:4px;border-radius:14px;background:#fff;font-size:16px;line-height:1.4;color:var(--ink);word-break:keep-all}
@@ -603,6 +602,7 @@ body.ninlo .startbub{opacity:0;transition:opacity .15s}
 .slb.act{border-color:#3b82f6;box-shadow:0 0 0 3px rgba(59,130,246,.25)}
 .slb.ok{border-style:solid;border-color:#22a06b;background:#e3f7ec;color:#13663f}
 .slb.ng{border-style:solid;border-color:#e5484d;background:#fdecec;color:#a3191e}
+.slsent{line-height:2.1;font-size:17px}.slsent .slb{font-size:15px;min-width:72px}
 .smap{display:flex;flex-direction:column;gap:6px}
 .smn{position:relative}
 .smt{display:inline-block;padding:7px 10px;border-radius:10px;border:2px solid var(--line);background:#fff;font-size:14px;font-weight:700;line-height:1.4}
@@ -657,7 +657,7 @@ html.dark .lgch{background:#161b22;border-color:#2d333b;color:#e6e8eb}html.dark 
 </style>
 <style>
 /* 2.11.1.t10 크기·터치·대비 */
-:root{--g:#238636;--gd:#196c2e;--b:#2563eb;--bd:#1e40af}
+:root{--g:#238636;--gd:#196c2e;--b:#2563eb;--bd:#1e40af;--r:#c92a2a}button{touch-action:manipulation}
 .top .stb{position:relative}.top .stb::after{content:"";position:absolute;inset:-7px -3px}
 .stb.ib{width:auto!important;height:auto!important;background:var(--soft,#f3f4f6);border-radius:99px;padding:5px 8px!important}.stb.ib .hi{width:20px!important;height:20px!important}
 html.dark .stb.ib{background:#1f252c}
@@ -740,6 +740,19 @@ html.dark .home .finny .bubble:before{border-right-color:#2f4a6b!important}html.
 .pfinfo .nct{text-align:left;margin:0}.pfinfo .small{text-align:left}
 .pfcard .pfbtns{margin-top:6px}
 </style>
+<style>
+/* 2.12.1.t4: 진행률 막대 파란색 · 해설 글씨 키움 · 팝업 닫기 = X 버튼 */
+.goal .bar i,.prog i,.lvcard .bar i,.qbar i,.qi.ok .qbar i,.mrow .qbar i,#splash .spbar i,.cpbar i,.evbar i,.gbar i{background:#2563eb!important}
+html.dark .goal .bar i,html.dark .prog i,html.dark .lvcard .bar i,html.dark .qbar i,html.dark .cpbar i,html.dark .evbar i,html.dark .gbar i,html.dark #splash .spbar i{background:#3b82f6!important}
+.fe{font-size:16px!important;line-height:1.6!important}
+.sheet .sh-in,.sheet>div{position:relative}
+.shx{position:absolute;top:10px;right:10px;width:38px;height:38px;border-radius:50%;border:0;background:#f1f5f9;color:#4b5563;font-size:18px;font-weight:900;line-height:38px;padding:0;z-index:3;cursor:pointer}
+.shx::after{content:"";position:absolute;inset:-6px}
+html.dark .shx{background:#2d333b;color:#e6e8eb}
+</style>
+<style>.ginvr{display:flex;align-items:center;gap:10px;padding:10px 4px;border-bottom:1px solid var(--line)}.ginvr .gn{flex:1;display:flex;flex-direction:column}.ginvr .gn small{color:var(--sub);font-size:13px}.grpbar{flex-wrap:wrap;row-gap:6px}</style>
+<style>.tile.evt{border:2px solid #bfdbfe;border-bottom:4px solid #93c5fd;box-shadow:none}html.dark .tile.evt{border-color:#1e3a8a;box-shadow:none}#hfimg{cursor:pointer}.hfpop{animation:hfpop .35s ease}@keyframes hfpop{0%{transform:scale(.8) rotate(-8deg)}60%{transform:scale(1.1) rotate(4deg)}100%{transform:none}}</style>
+<style>.pfrow .pffin{margin-left:auto;width:76px;height:76px;object-fit:contain;flex:none;filter:drop-shadow(0 2px 4px rgba(0,0,0,.2))}</style>
 </head>
 <body>
 <div id="splash"><img class="spf" src="img/finny_read.png" alt=""><div class="spt">내신돌고래</div><div class="spbar"><i></i></div><div class="sptip"><b>💡 알고 있었어?</b><span id="sptip"></span><small id="sppath" class="sppath"></small></div></div>
