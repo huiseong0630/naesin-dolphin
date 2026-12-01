@@ -125,7 +125,7 @@ function nav(){var T=[["home","home","홈"],["learn","em/books","학습"],["soci
 function mount(h){L=null;app.innerHTML="";setTimeout(function(){tabTut(TAB);},0);var el=$('<div class="page">'+h+nav()+'</div>');setTimeout(function(){var k=el.querySelector("#stk");if(k)k.onclick=streakSheet;},0);app.appendChild(el);
  el.querySelectorAll(".nav button").forEach(function(b){b.onclick=function(){var t=b.getAttribute("data-t");if(t==="shop"){shop();return;}if(t==="event")EVSUB="hub";TAB=t;if(TAB==="social")TAB=SOC;({home:home,learn:learn,league:league,friends:friendsTab,event:eventTab,set:settings,me:myProfile})[TAB]();tabRefresh();};});
  var nfb=el.querySelector("#nfb");if(nfb)nfb.onclick=function(){nfSheet();};var rfb=el.querySelector("#rfb");if(rfb)rfb.onclick=function(){manualRefresh(rfb);};var cc=el.querySelector("#cc");if(cc)cc.onclick=pickCourse;el.querySelectorAll("[data-shop]").forEach(function(b){b.onclick=function(){shop();};});return el;}
-/* ---- 학습 경로 (듀오링고식) ---- */
+/* ---- 학습 경로 (단계별) ---- */
 function hsh(t){var h=2166136261;t=String(t);for(var i=0;i<t.length;i++){h^=t.charCodeAt(i);h=Math.imul(h,16777619);}return h>>>0;}
 function unitItems(uid){return BANK.filter(function(x){return x.u===uid&&!x.big;}).sort(function(a,b){return (a.sec||0)-(b.sec||0)||hsh(a.id)-hsh(b.id);});} /* sec = 통합사회 소단원 순서(bank.js SECR) — 레슨이 교과서 흐름대로, 같은 소단원 안은 섞어서 */
 /* 최근에 본 문제는 덜, 적게 본 문제·약한 문제는 더 */
@@ -1659,7 +1659,7 @@ function learnCard(x,qa,chk){var k=L.q.slice(0,L.i).filter(function(z){return z.
 function explain(x){var s=x.e||"";if(x.u==="s30"&&typeof GLOSS!=="undefined"){var txt=[x.q,x.nw||"",(x.o||[]).join(" "),String(x.a),(x.it||[]).join(" "),(x.cat||[]).join(" "),(x.pairs||[]).map(function(p){return p.join(" ");}).join(" ")].join(" "),seen={},ls=[];
  Object.keys(GLOSS).sort(function(a,b){return b.length-a.length;}).forEach(function(k){if(ls.length>=4||txt.indexOf(k)<0)return;for(var z in seen)if(z.indexOf(k)>=0)return;seen[k]=1;ls.push("· "+k+": "+GLOSS[k]);});if(ls.length)s+=(s?"\n\n":"")+"📖 개념 정리"+"\n"+ls.join("\n");}return s;}
 function nextLearn(){if(!L)return;L.state="fb";L.done++;play("correct");L.i++;if(L.i>=L.q.length)finish();else render();}
-/* 단어 조립 (듀오링고 번역 스타일) */
+/* 단어 조립 (단어 조립) */
 function buildQ(x,qa,chk){qa.appendChild($('<div class="qt">'+esc(x.q)+'</div>'));
  L.btk=x.a.concat(x.d||[]);var idx=L.btk.map(function(_,k){return k;}),b=shuf(idx),tr=0;while(b.slice(0,x.a.length).join()===idx.slice(0,x.a.length).join()&&tr++<6)b=shuf(idx);
  L.bord=b;L.bp=[];L.bline=$('<div class="bline"></div>');L.bbank=$('<div class="bbank"></div>');qa.appendChild(L.bline);qa.appendChild(L.bbank);drawBuild();}
