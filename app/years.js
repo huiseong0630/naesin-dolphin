@@ -123,7 +123,7 @@ function genYearQ(tpl,span){var units=span||[tpl.u],n=tpl.n||4,sel=evPick(units,
  else x={u:tpl.u,t:"order",q:"📅 일어난 순서대로 배열해 봐",it:sel.map(function(e){return e.t;}),e:ex,lv:tpl.lv||1};
  x.id=tpl.id;x.genOf=tpl.gen;x.yq=1;return x;}
 /* 고정 연도 순서 문제는 빼고 랜덤 생성으로 대체 (개념 흐름 문제는 유지) */
-BANK=BANK.filter(function(x){if(/^s/.test(x.u)||x.fam||/^[vr][123]$/.test(x.u)||x.lv===3)return true;if(x.t==="tl")return false;if(x.t!=="order")return true;var j=(x.it||[]).join(" ");return /국무령|삼균주의|「|오보/.test(j);});
+BANK=BANK.filter(function(x){if(/^s/.test(x.u)||/^[vr][123]$/.test(x.u)||x.lv===3)return true;if(x.t==="tl")return false;if(x.t!=="order")return true;var j=(x.it||[]).join(" ");return /국무령|삼균주의|「|오보/.test(j);});
 (function(){var us={};EV.forEach(function(e){us[e[0]]=1;});
  Object.keys(us).forEach(function(u){var p=evPool([u]);if(p.length<4)return;
   var big=p.length>=6;
