@@ -1,6 +1,6 @@
 if(typeof LKF==="undefined")var LKF={};
 /* ===== 내신돌고래 ===== */
-var APP_VER="2.15.0";
+var APP_VER="2.16.0";
 function icon(n,cls){return '<img class="ico '+(cls||"")+'" src="img/'+(n.indexOf("/")>0?n:"ic/"+n)+'.png" alt="">';}
 BANK.forEach(function(x){x.id=x.fid||(x.ou||x.u)+"|"+x.q+(x.p?"|"+x.p.slice(0,16):"");if(typeof QREN!=="undefined"&&QREN[x.id])x.id=QREN[x.id];});if(typeof CL!=="undefined")CL.forEach(function(l){l.seq.forEach(function(x){if(x.t==="learn")x.id="s30|learn|"+x.w;});});
 var SOON={};COURSES.forEach(function(c){if(c.soon)c.units.forEach(function(u){SOON[u.id]=1;});});
@@ -44,10 +44,12 @@ function rpc(fn,body){if(!hasServer())return Promise.reject(new Error("서버가
  .then(function(r){return r.text().then(function(t){if(!r.ok){var m=t;try{m=JSON.parse(t).message||t;}catch(e){}
    if(/login required/.test(m)){S.acc=null;save();m="로그인이 만료됐어. 다시 로그인해 줘";}throw new Error(m);}
    return t?JSON.parse(t):null;});});}
-function snapshot(){return {cards:S.cards||{},flowNm:S.flowNm,flowAt:S.flowAt||0,pv:2,rngReset:S.rngReset||0,hintN:S.hintN||0,wq:S.wq,lastN:S.lastN,skipL:S.skipL,dq:S.dq,ev:S.ev,evown:S.evown,fin:S.fin,finSeen:S.finSeen,xtitles:S.xtitles,memo:S.memo,dbl:S.dbl,dblUntil:S.dblUntil,oor:S.oor,oorC:S.oorC,ulv:S.ulv,lvm:S.lvm,finLv:S.finLv,goal:S.goal,infUntil:S.infUntil,path:S.path,gems:S.gems,xp:S.xp,streak:S.streak,last:S.last,hearts:S.hearts,hts:S.hts,items:S.items,daily:S.daily,wk:S.wk,course:S.course,freeze:S.freeze,badges:S.badges,ms:S.ms,dday:S.dday,st:S.st};}
+function snapshot(){return {cards:S.cards||{},flowNm:S.flowNm,flowAt:S.flowAt||0,pv:2,rngReset:S.rngReset||0,hintN:S.hintN||0,wq:S.wq,lastN:S.lastN,skipL:S.skipL,dq:S.dq,ev:S.ev,evown:S.evown,fin:S.fin,finSeen:S.finSeen,xtitles:S.xtitles,memo:S.memo,dbl:S.dbl,dblUntil:S.dblUntil,oor:S.oor,oorC:S.oorC,ulv:S.ulv,lvm:S.lvm,lvX:S.lvX,finLv:S.finLv,goal:S.goal,infUntil:S.infUntil,path:S.path,gems:S.gems,xp:S.xp,streak:S.streak,last:S.last,hearts:S.hearts,hts:S.hts,items:S.items,daily:S.daily,wk:S.wk,course:S.course,freeze:S.freeze,badges:S.badges,ms:S.ms,dday:S.dday,st:S.st};}
 var syncT=null;
 var PULLED=false;
-function syncUp(){if(!loggedIn()||!hasServer())return;if(!PULLED){setTimeout(function(){pullCloud(true);},0);return;}clearTimeout(syncT);syncT=setTimeout(function(){rpc("save_progress",{p_token:S.acc.token,p_data:snapshot()}).catch(function(){});walletSync();},800);}
+function syncUp(){if(!loggedIn()||!hasServer())return;if(!PULLED){setTimeout(function(){pullCloud(true);},0);return;}clearTimeout(syncT);syncT=setTimeout(function(){saveUp();walletSync();},800);}
+/* 2.16.0: 저장 실패를 조용히 넘기지 않음 — 크기 초과 등 서버가 거절하면 한 번 알림(16:40~ 희성 계정 진도 유실 원인) */
+var SAVEF=0;function saveUp(){if(!loggedIn()||!hasServer())return;return rpc("save_progress",{p_token:S.acc.token,p_data:snapshot()}).then(function(){SAVEF=0;}).catch(function(e){var m=String(e&&e.message||e);if(/too large|로그인이 만료/.test(m)&&Date.now()-SAVEF>600000){SAVEF=Date.now();toast(/too large/.test(m)?"⚠️ 기록이 너무 커서 서버 저장이 안 됐어. 문의해 줘!":m);}});}
 function pushXP(){if(!online())return Promise.resolve(null);weekRoll();return rpc("submit_xp",{p_token:S.acc.token,p_week:S.wk.k,p_xp:S.wk.xp});}
 function board(){if(!S.acc.league)return Promise.resolve([]);return rpc("leaderboard",{p_league:S.acc.league,p_week:weekKey()});}
 var GK={gems:{ic:"💎",n:"보석"},xp:{ic:"⭐",n:"XP"},hearts:{ic:"❤️",n:"하트"},freeze:{ic:"🧊",n:"스트릭 프리즈"},inf:{ic:"♾️",n:"무한 하트",u:"분"},streak:{ic:"🔥",n:"연속 학습",u:"일"},hint:{ic:"💡",n:"힌트"}};
@@ -139,11 +141,12 @@ function noteSeen(id){if(!S.recent)S.recent=[];var i=S.recent.indexOf(id);if(i>=
    qcOf(x) = 문제가 '묻는' 개념(문제·정답·짝·순서·보기 문장, 오답 보기·해설 제외), cvCovered() = 이미 본 문제로 다뤄진 개념.
    pickFresh는 기존 점수(덜 본 것·최근 안 본 것·틀린 것 우선)에 '아직 안 나온 개념 수'만큼 가산해 하나씩 고름(고를 때마다 갱신). */
 var CVC=null,CVV=0;
-function qcOf(x){if(x._qc)return x._qc;var cid=UNIT_OF[x.u];if(!cid||typeof cxList!=="function"){x._qc=[];return x._qc;}
- var core=cxTxt([x.q,x.p||"",x.tb||"",x.t==="mcq"&&x.o?x.o[x.a]:"",typeof x.a==="string"?x.a:"",x.pairs||"",x.it||"",x.st||"",x.ev||"",x.tg||"",x.tk||""]);
- x._qc=cxList(cid).filter(function(c){return c.ks.some(function(k){return cxKm(core,k);});}).map(function(c){return cid+"|"+c.n;});return x._qc;}
+function qcOf(x){if(x._qc)return x._qc;var cid=UNIT_OF[x.u];if(!cid||typeof cxQT!=="function"||!CXK||!CXK[cid]){x._qc=[];return x._qc;}
+ /* 2.15.1.t9 문제가 다루는 개념 = 핵심 태그 + 짝·순서·분류·보기 문장 항목(오답 보기·오답 카드 제외) */
+ var T=cxQT(x),g=cxReg(cid),s={};T.core.forEach(function(k){s[k]=1;});Object.keys(T.items).forEach(function(f){if(f==="o"||f==="so"||f==="more")return;T.items[f].forEach(function(ks){ks.forEach(function(k){s[k]=1;});});});
+ x._qc=Object.keys(s).filter(function(k){return g.R[k];}).map(function(k){return cid+"|"+g.R[k].n;});return x._qc;}
 function cvCovered(){var v=CVV+":"+Object.keys(S.items||{}).length;if(CVC&&CVC.v===v)return CVC.m;var m={};BANK.forEach(function(x){var r=S.items[x.id];if(r&&r.seen>0)qcOf(x).forEach(function(k){m[k]=1;});});CVC={v:v,m:m};return m;}
-function cvLeft(cid){var m=cvCovered();return cxList(cid).filter(function(c){return !m[cid+"|"+c.n]&&!cxOn(cid,c.n);}).length;}
+function cvLeft(cid){var m=cvCovered(),E=cxEset(cxAct(cid));return cxList(cid).filter(function(c){return !c.own&&!m[cid+"|"+c.n]&&!E[c.k];}).length;}
 function pickFresh(pool,n,exclude){exclude=exclude||{};var rc=S.recent||[],L2=rc.length;
  var sc=pool.filter(function(x){return !exclude[x.id];}).map(function(x){var r=S.items[x.id]||{seen:0,b:0,w:0},ri=rc.indexOf(x.id);
   var v=(r.seen?2:0)+Math.min(r.seen||0,6)*0.6+(ri>=0?3+3*(ri/Math.max(1,L2)):0)+Math.random()*1.6-((r.w>0&&r.b<2)?1.2:0)-(dueNow(x.id)&&r.seen?0.8:0);return {x:x,s:v};});
@@ -183,49 +186,189 @@ var CXP={};function cxPeople(cid){if(CXP[cid])return CXP[cid];var m={},L=[],man=
  L.forEach(function(p){var ks=p[1].map(function(k){return k[0]==="="?"":cxNorm(k);}).filter(function(k){return k.length>=2;});var hit=null;for(var i=0;i<BANK.length&&!hit;i++){var x=BANK[i];if(UNIT_OF[x.u]!==cid||isIntro(x.u))continue;var t=cxTxt([x.q,x.o||"",x.a]);if(ks.some(function(k){return t.indexOf(k)>=0;})||(x.o||[]).some(function(o){return String(o).trim()===p[0];}))hit=x.u;}p[2]=hit||"";});
  CXP[cid]=L;return L;}
 function cxOwnN(cid){var o=S.oorC||{},n=0;for(var k in o)if(k.indexOf(cid+"|")===0)n++;return n;}
-function cxList(cid){var on=cxOwnN(cid);if(CXC[cid]&&CXC[cid+"#"]===on)return CXC[cid];CXC[cid+"#"]=on;var m={};
+/* 2.15.1 문제가 묻는 말 뽑기 */
+var CXSUF=/(?:법|조약|선언|회의|운동|사건|정책|제도|협정|협약|헌법|개헌|위원회|기구|전투|항쟁|계획|체제|조치|협의회|연맹|동맹|공동체|보고서|원칙|성명|합의서|주의|혁명|정부|정당|군|단|청|공단|지구|지수|효과|비용)$/;
+function cxStrip(w){return String(w||"").replace(/[.,!?。…」』)"']+$/,"").replace(/(이었다|였다|이다|이고|이며|이라|이란|라고|에서|으로|에게|까지|부터|와|과|은|는|이|가|을|를|의|에|로|도|만)$/,"");}
+function cxWc(w){if(!w||w!==cxStrip(w)&&!/^[가-힣A-Za-z0-9·]+$/.test(cxStrip(w)))return false;if(w!==cxStrip(w))return false;if(/(하는|한다|하여|해야|하게|하고|되는|된다|되어|했던|하던|에|의|을|를|는|은)$/.test(w))return false;if(/한$/.test(w)&&!/(제한|권한|대한|무한|기한|극한|유한)$/.test(w))return false;if(/된$/.test(w))return false;return !/^(것|수|등|및|더|또|매우|가장|모든|여러|각|이|그|저|새|한|두|세)$/.test(w);}
+function cxShort(o){o=String(o==null?"":o).trim();if(!(o.length>=2&&o.length<=16&&!/[다요까]\.?$|\?|[,;:]|→/.test(o)))return false;var ws=o.split(/\s+/);return ws.length<=4&&ws.every(function(w){return cxWc(w.replace(/[()]/g,""))||/^\(.*\)$/.test(w);});}
+function cxFill(q,a){if(typeof q!=="string"||typeof a!=="string"||q.indexOf("___")<0)return a;var i=q.indexOf("___"),pre=q.slice(0,i),post=q.slice(i+3),lc=pre.slice(-1),rc=post.charAt(0);
+ var w=a+(/[가-힣A-Za-z0-9]/.test(rc)?(post.match(/^[가-힣A-Za-z0-9·]+/)||[""])[0]:"");var glued=/[가-힣A-Za-z0-9]/.test(lc)||/[가-힣A-Za-z0-9]/.test(rc);
+ if(/[가-힣A-Za-z0-9]/.test(lc))w=(pre.match(/[가-힣A-Za-z0-9·]+$/)||[""])[0]+w;w=cxStrip(w);
+ if(glued&&a.length<=3){var pw=(pre.replace(/[가-힣A-Za-z0-9·]+$/,"").match(/([가-힣A-Za-z0-9·]+)\s+$/)||[])[1];if(pw&&pw.length<=4)w=pw+" "+w;}return w;}
+function cxNames(t){var r=[];String(t||"").replace(/\([^)]*\)/g," ").split(/[,\/]|\s(?:및|또는)\s|(?:과|와)\s/).forEach(function(seg){var raw=seg.trim().split(/\s+/);for(var i=0;i<raw.length;i++){var last=cxStrip(raw[i]);if(!CXSUF.test(last)||last.length<2)continue;var j=i;while(j>0&&i-j<2&&cxWc(raw[j-1]))j--;var n=raw.slice(j,i).concat([last]).join(" ");if(n.length>=3&&n.length<=18)r.push(n);if(j<i&&last.length>=3)r.push(last);}});return r;}
+function cxAsk(x){var r=[],t=x.t,add=function(v){v=String(v==null?"":v).replace(/\s*\([^)]*\)\s*$/,"").trim();if(cxShort(v))r.push(v);r.push.apply(r,cxNames(v));};
+ if((t==="fill"||t==="type"||t==="cloze")&&typeof x.a==="string"){var f=cxFill(x.q,x.a);add(f);if(f!==x.a&&x.a.length>3)add(x.a);(t!=="cloze"?(x.alt||[]):[]).forEach(function(a){if(a.length>3&&a.length<=16)r.push(a);});}
+ else if(t==="mcq"&&x.o&&typeof x.a==="number"&&!/않은|아닌|틀린|옳지|거리가|관계없|해당하지/.test(x.q))add(x.o[x.a]);
+ else if(t==="match"&&x.pairs)x.pairs.forEach(function(p){add(p[0]);if(cxShort(p[1]))add(p[1]);});
+ else if(t==="spot"&&x.fix)add(cxStrip(x.fix));
+ else if(t==="tl"&&x.tg)add(x.tg);
+ else if(t==="slot"){var sx=[];(function walk(v){if(typeof v==="string")sx.push(v);else if(v&&typeof v==="object")Object.keys(v).forEach(function(k){walk(v[k]);});})([x.n,x.r,x.s,x.q]);sx.join("\n").replace(/\[\[([^\]\[]+)\]\]/g,function(_,a){add(a);return _;});}
+ return r.map(function(v){return v.replace(/^[\s\-−→"'“‘]+|[\s\-−→"'”’]+$/g,"");}).filter(function(v,i,a){return a.indexOf(v)===i&&v.length>=2&&!/\([가-라]\)|→|\[\[|"|(^|\s)[A-E](국|\s|$)|^[갑을병정]국|^(이|그|저)\s/.test(v)&&(!/^\d/.test(v)||/^\d+[·.]\d+\s?[가-힣]|^\d+차\s?[가-힣]/.test(v));});}
+/* ===== 2.15.1.t9 범위 밖 개념 다시 만들기(희성: 같은 말이 여러 꼴로 흩어져 안 빠지거나 엉뚱하게 빠짐 → 문제마다 개념 태그) =====
+   개념 사전 cxReg(cid): 대표 이름 + 다른 표기. 출처 = cxk.js(CXK: 직접 정리한 묶음 c·합치지 말 표기 xa·버릴 말 x·질문에서 뽑은 이름 ask)
+     + 이름 쓰기·직접 쓰기 답(빈칸이 이름 한가운데 있는 조각 문제는 제외, 답 허용 alt = 다른 표기) + 카드 개념 + 인물 + 직접 추가한 낱말.
+     다른 표기가 다른 개념의 대표 이름과 같으면 한 개념으로 합침(xa에 적은 건 안 합침).
+   태그 cxTag(cid, 글): 어절로 나눠 '표기(+조사)'로 끝나는 이름만, 겹치면 가장 긴 이름만 → '국회'를 빼도 '국회의원'·'제헌 국회'는 안 걸리고, '반민특위'·'건준'처럼 다른 표기로 써도 걸림.
+   문제 태그 cxQT(x): 핵심(문제·정답·사료·자료) / 항목(오답 보기·짝·순서·분류 항목·보기 문장·표 행·지도 노드·오답 카드). CXK[cid].qk[id]로 문제별 보정.
+   판정 cxFix: 핵심에 뺀 개념 → 문제 제외(2) / 항목에만 → 그 항목만 바꾸거나 빼기(1) / 없음(0). */
+function ckClean(s){return String(s==null?"":s).replace(/\([^)]*\)/g,"").replace(/^[\s\-–−→"'“‘「『]+|[\s\-–−→"'”’」』.,]+$/g,"").replace(/\s+/g," ").trim();}
+function ckGood(n,per){var k=cxNorm(n);if(k.length<(per?1:2)||/^[\d년월일~%·]+$/.test(k))return false;if(!/^\d/.test(n))return true;return /^\d+[·.]\d+\s?[가-힣]/.test(n)||/^\d+[가-힣]+\s[가-힣]/.test(n)||/^\d+(차|선)\s?[가-힣]/.test(n);}
+var CKPART=/(으로서의|으로써의|에서부터|에게서|으로부터|로부터|에서는|에서도|에서의|으로서|으로써|으로는|으로도|으로의|에게는|에게도|이라는|이라고|이라며|이었다|이었고|이었던|이라|이란|이며|이고|이나|이다|이자|이요|였다|였고|였던|라는|라고|라며|에는|에도|에의|와의|과의|와는|과는|와도|과도|까지|부터|처럼|보다|마저|조차|에서|에게|한테|으로|로서|로써|로는|로도|로의|은|는|이|가|을|를|의|에|와|과|도|만|로|나|란|들|인|임|께|요)$/;
+function ckIsPart(w){var s=w,g=0;while(s&&g++<4){var m=s.match(CKPART);if(!m)return false;s=s.slice(0,s.length-m[0].length);}return !s;}
+function ckLast(w){var r=[w],s=w,g=0;while(g++<3){var m=s.match(CKPART);if(!m||m[0].length>=s.length)break;s=s.slice(0,s.length-m[0].length);r.push(s);}return r;}
+function ckSplit(t){return String(t||"").replace(/___/g," ___ ").split(/[\s,;:!?()\[\]{}"'“”‘’「」『』<>《》〈〉→←↔~…\/|=+*#·ㆍ]+|(?:[\-–—](?=\D))/).map(function(w){return w.replace(/^[.\-–—]+|[.\-–—]+$/g,"");}).filter(function(w){return w;});}
+/* 빈칸이 이름 한가운데 있나('___ 회담', '환경 ___법', '국가 보위 ___ 위원회') → 답은 이름 조각이라 개념으로 안 씀 */
+var CKNOTN=/^(등|및|때문|이후|이전|당시|직후|직전|뒤|후|전|중|때|사이|시기|무렵|아래|위|하|결과|대신|같은|모두|각각|함께|이|그|저|것|수|또는|그리고|등등|만|뿐)$/;
+function ckFrag(q,a){var i=q.indexOf("___"),pre=q.slice(0,i),post=q.slice(i+3);
+ var gw=(post.match(/^[가-힣A-Za-z0-9·]+/)||[""])[0];if(gw&&!ckIsPart(gw))return true;
+ if(/[가-힣A-Za-z0-9]$/.test(pre))return true;
+ if(!gw){var nw=(post.match(/^\s+([가-힣A-Za-z0-9·]+)/)||[])[1];if(nw){var s=ckLast(nw).pop();if(s&&cxWc(s)&&!CKNOTN.test(s)&&!/\d/.test(s))return true;}}
+ var pw=(pre.match(/([가-힣A-Za-z0-9·]+)\s+$/)||[])[1];if(pw&&cxWc(pw)&&!CKPART.test(pw)&&!/\d/.test(pw)&&!CKNOTN.test(pw))return true;
+ return false;}
+function ckPerOK(n,K){return !/(성|원칙|권|주의|론|설|제|법|세|금|정의|사회)$/.test(n)&&(K.np||[]).indexOf(n)<0;}
+var CXR={};
+function cxReg(cid){var on=cxOwnN(cid);if(CXR[cid]&&CXR[cid].on===on)return CXR[cid];
+ var K=(typeof CXK!=="undefined"&&CXK[cid])||{},XA={},JX={},C={};
+ Object.keys(K.xa||{}).forEach(function(n){XA[cxNorm(n)]=(K.xa[n]||[]).map(cxNorm);});(K.x||[]).forEach(function(n){JX[cxNorm(n)]=1;});
+ function add(n,als,tag,m){n=ckClean(n);m=m||{};if(!ckGood(n,m.per))return null;var k=cxNorm(n);if(JX[k])return null;
+  var c=C[k];if(!c)c=C[k]={n:n,q:"",u:"",per:0,card:0,ask:0,own:0,cur:0,al:{},w:0};c.w++;if(m.per)c.per=1;if(m.card)c.card=1;if(m.ask)c.ask=1;if(m.own)c.own=1;if(m.cur)c.cur=1;if(!c.q&&m.q)c.q=m.q;if(!c.u&&m.u)c.u=m.u;
+  var nws=n.split(" ");(als||[]).forEach(function(a){a=ckClean(String(a).replace(/^=/,""));var z=cxNorm(a);
+   if(z.length<(m.per?1:2)||z===k||/^[\d년월일~%·]+$/.test(z)||JX[z]||(XA[k]||[]).indexOf(z)>=0)return;
+   if(!m.cur&&nws.length>1&&a.split(" ").length===1&&nws.indexOf(a)>0)return; /* '여성 할당제'의 '할당제' 같은 끝말만(직접 정리한 묶음 c는 그대로) */
+   if(z.indexOf(k)===0&&ckIsPart(z.slice(k.length)))return; /* '김구는' 같은 이름+조사 */
+   c.al[z]=a;});return c;}
+ (K.c||[]).forEach(function(r){add(r[0],r.slice(1),"c",{cur:1});});
+ /* 2.16.0 문제별 키워드(qkw.js)로 새로 생긴 개념 */
+ if(typeof QKWC!=="undefined"&&QKWC[cid])QKWC[cid].forEach(function(r){add(r[0],r.slice(3),"c",{cur:1,q:r[1]||"",u:r[2]||""});});
+ BANK.forEach(function(x){if(UNIT_OF[x.u]!==cid||isIntro(x.u)||x.fam)return;if((x.t==="fill"||x.t==="type")&&typeof x.a==="string"){if(typeof x.q==="string"&&x.q.indexOf("___")>=0&&ckFrag(x.q,x.a))return;add(x.a,x.alt||[],x.t,{q:x.q,u:x.u});}});
+ if(cid==="hk"||cid==="ss"){var GN=cid==="ss"?((typeof CKS!=="undefined"&&CKS.gen)||{}):CGGEN;COURSES.forEach(function(co){if(co.id!==cid)return;co.units.forEach(function(u){if(u.ov||isIntro(u.id))return;cgTerms(u.id).forEach(function(t){var n=cgBase(t.a);if(!GN[n])add(n,[],"card",{q:t.q,u:u.id,card:1});});});});}
+ cxPeople(cid).forEach(function(p){var ok=ckPerOK(p[0],K);add(p[0],p[1],"per",{q:ok?"인물":"",u:p[2],per:ok?1:0});});
+ (K.ask||[]).forEach(function(r){add(r[0],[],"ask",{q:r[1]||"",u:r[2]||"",ask:1});});
+ /* 직접 추가한 낱말·예전 목록에서 고른 조각('보전법' 같은): 어떤 개념 이름의 앞이나 뒤 조각이고 그런 개념이 하나뿐이면 그 개념의 표기로, 아니면 따로 개념 */
+ Object.keys(S.oorC||{}).forEach(function(k){if(k.indexOf(cid+"|")!==0)return;var n=k.slice(cid.length+1);if(n.charAt(0)==="#")return;var z=cxNorm(n);if(z.length<2||C[z])return;for(var r in C)if(C[r].al[z])return;
+  var host=Object.keys(C).filter(function(r){var c=C[r];return [r].concat(Object.keys(c.al)).some(function(s){return s!==z&&s.length>z.length&&(s.slice(-z.length)===z||s.indexOf(z)===0);});});
+  if(host.length===1){C[host[0]].al[z]=n;return;}add(n,[],"own",{q:"직접 추가한 낱말",own:1});});
+ /* 합치기 */
+ var P={};function f(k){while(P[k]!==k)k=P[k];return k;}Object.keys(C).forEach(function(k){P[k]=k;});
+ Object.keys(C).forEach(function(k){Object.keys(C[k].al).forEach(function(z){if(C[z]&&(XA[z]||[]).indexOf(k)<0){var a=f(k),b=f(z);if(a!==b)P[b]=a;}});});
+ var G={};Object.keys(C).forEach(function(k){var r=f(k);(G[r]=G[r]||[]).push(k);});
+ var R={},SF={},L=[];Object.keys(G).forEach(function(r){var ks=G[r].sort(function(a,b){var A=C[a],B=C[b];return (B.cur-A.cur)||(B.card-A.card)||(B.per-A.per)||(B.w-A.w)||(B.n.length-A.n.length)||(a<b?-1:1);});
+  var m=C[ks[0]],e={n:m.n,a:m.n,q:m.q,u:m.u,per:0,card:0,ask:1,own:0,sf:{}};
+  ks.forEach(function(k){var c=C[k];e.sf[k]=c.n;Object.keys(c.al).forEach(function(z){e.sf[z]=c.al[z];});if(c.per)e.per=1;if(c.card)e.card=1;if(!c.ask)e.ask=0;if(c.own)e.own=1;if(!e.q)e.q=c.q;if(!e.u)e.u=c.u;});
+  e.k=cxNorm(e.n);e.ks=Object.keys(e.sf);R[e.k]=e;L.push(e);});
+ L.forEach(function(e){e.ks.forEach(function(z){(SF[z]=SF[z]||[]).indexOf(e.k)<0&&SF[z].push(e.k);});});
+ /* 2.16.0 관련어(qkw.js QKWREL): 이 말이 나오면 그 개념 태그(표기 목록엔 안 보임) */
+ if(typeof QKWREL!=="undefined"&&QKWREL[cid])Object.keys(QKWREL[cid]).forEach(function(n){var k=cxNorm(ckClean(n)),ks=R[k]?[k]:(SF[k]||[]);if(!ks.length)return;QKWREL[cid][n].forEach(function(w){var z=cxNorm(w);if(z.length<2)return;var l=SF[z]=SF[z]||[];ks.forEach(function(kk){if(l.indexOf(kk)<0)l.push(kk);});});});
+ L.sort(function(a,b){return a.n<b.n?-1:1;});
+ CXR[cid]={on:on,R:R,SF:SF,L:L,TC:{},CNT:null,v:(CXR[cid]?CXR[cid].v:0)+1};return CXR[cid];}
+function cxList(cid){return cxReg(cid).L;}
+/* 카드 빈칸(OX→문장 완성) 낱말 후보: 2.15.1.t8까지의 개념 목록 그대로(빈칸 모양이 바뀌지 않게) — 범위 밖 판정에는 안 씀 */
+function clzList(cid){if(CXC[cid])return CXC[cid];var m={};
  BANK.forEach(function(x){if(UNIT_OF[x.u]!==cid||isIntro(x.u)||x.t!=="fill"||typeof x.a!=="string")return;var n=x.a.trim(),k0=cxNorm(n);if(k0.length<2||/^[\d년월일~%]+$/.test(k0))return;
   if(!m[n])m[n]={n:n,k:{},q:x.q,u:x.u};m[n].k[k0]=1;(x.alt||[]).forEach(function(a){var k=cxNorm(a);if(k.length>=3||/^[a-z]{2,}$/.test(k))m[n].k[k]=1;});});
  cxPeople(cid).forEach(function(p){var n=p[0];if(!m[n])m[n]={n:n,k:{},q:"인물",u:p[2],per:1};else m[n].per=1;(p[1]||[n]).forEach(function(k){var z=k[0]==="="?"="+cxNorm(k.slice(1)):cxNorm(k);if(z.replace("=","").length>=1)m[n].k[z]=1;});});
  /* 2.14.2.t12 카드 있는 개념 전부(희성): 한국사·통합사회 개념학습 개념을 목록에 — 일반어(CGGEN·CKS.gen)·두 글자 미만 빼고 */
  if(cid==="hk"||cid==="ss"){var GN=cid==="ss"?((typeof CKS!=="undefined"&&CKS.gen)||{}):CGGEN;COURSES.forEach(function(c){if(c.id!==cid)return;c.units.forEach(function(u){if(u.ov||isIntro(u.id))return;cgTerms(u.id).forEach(function(t){var n=cgBase(t.a),k0=cxNorm(n);if(k0.length<2||GN[n]||/^[\d년월일~%·]+$/.test(k0))return;if(!m[n])m[n]={n:n,k:{},q:t.q,u:u.id,card:1};else m[n].card=1;m[n].k[k0]=1;});});});}
- /* 2.14.2.t10 직접 추가한 낱말(목록에 없는 '국가 주석' 같은 말) */Object.keys(S.oorC||{}).forEach(function(k){if(k.indexOf(cid+"|")!==0)return;var n=k.slice(cid.length+1);if(n.charAt(0)==="#")return;if(n&&!m[n]){var z=cxNorm(n);if(z.length>=2)m[n]={n:n,k:(function(){var o={};o[z]=1;return o;})(),q:"직접 추가한 낱말",u:"",own:1};}});
- CXC[cid]=Object.keys(m).map(function(n){return {n:n,a:n,q:m[n].q,u:m[n].u,ks:Object.keys(m[n].k),per:m[n].per||0,own:m[n].own||0,card:m[n].card||0};}).sort(function(a,b){return a.n<b.n?-1:1;});return CXC[cid];}
+ /* 2.15.1 문제에서 묻는 말 전부(희성: 환경 보전법처럼 목록에 없던 것) — 빈칸·직접 쓰기 답(빈칸에 넣어 앞말까지 이어 붙임), 고르기 정답, 짝·틀린 곳·자리 찾기·문장 완성 답 + 답 문장 속 '…법·…조약' 같은 이름 */
+ var NI={};Object.keys(m).forEach(function(n){Object.keys(m[n].k).forEach(function(k){if(k[0]!=="=")NI[k]=n;});});
+ BANK.forEach(function(x){if(UNIT_OF[x.u]!==cid||isIntro(x.u)||x.fam)return;cxAsk(x).forEach(function(n){var k0=cxNorm(n);if(k0.length<2||/^[\d년월일~%·]+$/.test(k0)||NI[k0])return;NI[k0]=n;m[n]={n:n,k:{},q:x.q,u:x.u,ask:1};m[n].k[k0]=1;});});
+ CXC[cid]=Object.keys(m).map(function(n){return {n:n,a:n,q:m[n].q,u:m[n].u,ks:Object.keys(m[n].k),per:m[n].per||0,own:m[n].own||0,card:m[n].card||0,ask:m[n].ask||0};}).sort(function(a,b){return a.n<b.n?-1:1;});return CXC[cid];}
+/* 2.16.0: 이름 뒤에 붙은 말(발췌 개헌안·제헌 국회의원·좌익 측)도 그 이름으로 */
+var CKCOMP=/(안|의원|측|계열|세력|정권|파)$/;function ckComp(cs){var r=cs.slice();cs.forEach(function(c){var m=c.match(CKCOMP);if(m&&c.length-m[0].length>=2){var b=c.slice(0,c.length-m[0].length);if(r.indexOf(b)<0)r.push(b);}});return r;}
+/* 글 → 개념 키 목록(가장 긴 이름만) */
+function cxTag(cid,t){var g=cxReg(cid);t=String(t==null?"":t);if(!t)return [];var c=g.TC[t];if(c)return c;var SF=g.SF,ws=ckSplit(t),hits=[];
+ for(var i=0;i<ws.length;i++){var acc="";for(var j=i;j<ws.length&&j<i+7;j++){var cs=ckComp(ckLast(ws[j]));for(var q=0;q<cs.length;q++){var k=acc+cxNorm(cs[q]);if(k&&SF[k]){hits.push({i:i,j:j,len:k.length,ks:SF[k]});break;}}acc+=cxNorm(ws[j]);if(acc.length>40)break;}}
+ hits.sort(function(a,b){return (b.j-b.i)-(a.j-a.i)||b.len-a.len;});var keep=[],out={};
+ hits.forEach(function(h){if(keep.some(function(z){return z.i<=h.i&&h.j<=z.j&&(z.j-z.i>h.j-h.i||z.len>h.len);}))return;keep.push(h);h.ks.forEach(function(k){out[k]=1;});});
+ return g.TC[t]=Object.keys(out);}
+/* 문제 → 핵심 글·항목 */
+var CKSKIP={e:1,id:1,_i:1,_cxv:1,_cxr:1,_cxq:1,hn:1,u:1,t:1,lv:1,sec:1,ou:1,ls:1,fid:1,fam:1,stp:1,spn:1,spnote:1,nw:1,big:1,g:1,flw:1,ovc:1,flq:1,sq:1,svg:1,mp:1,mq:1,map:1,tol:1,un:1,w:1,pos:1,c:1,rv:1,oh:1,gen:1,_qc:1,xa:1,alt:1,kind:1,sn:1,sl:1,d:1,lk:1,lh:1,dt:1,cg:1,lrn:1,pick:1,duel:1};
+function ckStr(v){var r=[];(function walk(z){if(z==null||typeof z==="boolean")return;if(typeof z==="string"||typeof z==="number")r.push(String(z));else if(Array.isArray(z))z.forEach(walk);else if(typeof z==="object")Object.keys(z).forEach(function(k){walk(z[k]);});})(v);return r.join(" \n ");}
+function ckRoles(x){var t=x.t,core=[],it={},base=ckStr([x.q,x.p,x.tb,x.src]),fq=typeof x.q==="string"&&x.q.indexOf("___")>=0&&(typeof x.a==="string"||typeof x.a==="number")?x.q.replace("___",String(x.a)):"";
+ if(x.ck&&x.ck.length)core.push(x.ck.map(function(z){return cgBase(z);}).join(" , "));
+ if((t==="mcq"||t==="cloze")&&x.o){var ai=t==="mcq"?x.a:x.o.indexOf(x.a);core.push(base,ai>=0?String(x.o[ai]):"",fq);it.o=x.o.map(function(o,k){return k===ai?null:String(o);});return {core:core,it:it,ai:ai};}
+ if(t==="fill"||t==="type"||t==="calc"||t==="build"){core.push(base,ckStr(x.a),fq);return {core:core,it:it};}
+ if(t==="ox"){core.push(base);return {core:core,it:it};}
+ if(t==="spot"){core.push(base,ckStr(x.tk),ckStr(x.fix));return {core:core,it:it};}
+ if(t==="tl"){core.push(base,ckStr(x.tg),ckStr(x.ev));return {core:core,it:it};}
+ if(t==="bogi"&&x.st){core.push(base);it.st=x.st.map(String);if(x.more)it.more=x.more.map(function(m){return String(m[0]);});return {core:core,it:it};}
+ if(t==="match"&&x.pairs){core.push(base);it.pairs=x.pairs.map(ckStr);return {core:core,it:it};}
+ if(t==="order"&&x.it){core.push(base);it.it=x.it.map(ckStr);return {core:core,it:it};}
+ if((t==="drag"||t==="sort")&&x.it){core.push(base,ckStr(x.cat));it.it=x.it.map(ckStr);return {core:core,it:it};}
+ if(t==="slot"){if(x.kind==="tbl"&&x.r){core.push(base,ckStr(x.h));it.r=x.r.map(ckStr);}else if(x.kind==="map"&&x.n){core.push(base);it.n=x.n.map(function(n){return String(n[1]);});}else core.push(base,ckStr(x.s),ckStr(x.n),ckStr(x.r));
+  if(x.o&&x.kind!=="sent")it.so=x.o.map(String);return {core:core,it:it};}
+ var o={};Object.keys(x).forEach(function(k){if(!CKSKIP[k])o[k]=x[k];});core.push(ckStr(o));return {core:core,it:it};}
+/* 문제 태그(캐시: 사전 버전·문제 글이 같으면 다시 안 셈) */
+/* 사료·자료 글이 카드 사료 원문(CK.s·CKS.s)과 12자 이상 겹치면 그 개념을 핵심으로('이 법에 따라…'처럼 이름을 숨긴 사료 문제) */
+var CXSRC=null;function cxSrcIdx(){if(CXSRC)return CXSRC;CXSRC={};[["hk",typeof CK!=="undefined"&&CK.s],["ss",typeof CKS!=="undefined"&&CKS.s]].forEach(function(p){var m=CXSRC[p[0]]={};if(!p[1])return;Object.keys(p[1]).forEach(function(k){var n=k.indexOf("|")>=0?k.split("|")[1]:k,t=cxNorm(String(p[1][k][0]||"").replace(/…/g,"")).replace(/[^가-힣a-z0-9]/g,"");for(var i=0;i+12<=t.length;i+=4)m[t.substr(i,12)]=n;});});return CXSRC;}
+function cxSrcOf(cid,p){var m=cxSrcIdx()[cid];if(!m||!p)return [];var t=cxNorm(String(p)).replace(/[^가-힣a-z0-9]/g,""),out={};for(var i=0;i+12<=t.length;i++){var n=m[t.substr(i,12)];if(n)out[n]=1;}return Object.keys(out);}
+function cxQT(x){var cid=UNIT_OF[x.u],g=cxReg(cid),c=x._cxq;if(c&&c.v===g.v&&c.cid===cid&&c.q===x.q&&c.o===x.o&&c.it===x.it&&c.st===x.st&&c.pairs===x.pairs&&c.n===x.n&&c.r===x.r)return c;
+ var r=ckRoles(x),core={};r.core.forEach(function(s){cxTag(cid,s).forEach(function(k){core[k]=1;});});
+ cxSrcOf(cid,[x.p,typeof x.src==="string"?x.src:"",typeof x.q==="string"&&x.q.length>40?x.q:""].join(" ")).forEach(function(n){var k=cxKeyOf(cid,n);if(k)core[k]=1;});
+ /* 2.16.0: 문제별 키워드(qkw.js)가 있으면 그게 핵심 태그의 기준(자동 태그는 버림) — "*" = 핵심 없음(항목별로만 뺌) */
+ var qw=(typeof QKW!=="undefined"&&QKW[cid])?QKW[cid][qkwId(x)]:null;if(qw!=null){core={};if(qw!=="*")String(qw).split(/\s*\|\s*/).forEach(function(n){var k=cxKeyOf(cid,n);if(k)core[k]=1;});
+  /* 정답(고르기·빈칸 카드의 정답 보기, 쓰기 답)에 나오는 개념은 늘 핵심 — 반복 출제 변형으로 정답 문장이 바뀌어도 */
+  var aa=(x.t==="mcq"&&x.o)?x.o[x.a]:((x.t==="cloze"||x.t==="fill"||x.t==="type")?x.a:null);if(typeof aa==="string")cxTag(cid,aa).forEach(function(k){core[k]=1;});
+  /* 변형으로 문제 글이 바뀌었으면(OX 틀린 문장 등) 새로 들어온 개념도 핵심 */
+  var b0=qkwBase(x);if(b0&&b0!==x&&typeof x.q==="string"&&x.q!==b0.q){var bt={};cxTag(cid,ckStr([b0.q,b0.o,b0.a,b0.p])).forEach(function(k){bt[k]=1;});cxTag(cid,x.q).forEach(function(k){if(!bt[k])core[k]=1;});}}
+ var qk=qw!=null?null:((typeof CXK!=="undefined"&&CXK[cid]&&CXK[cid].qk)||{})[x.id];if(qk){(qk["+"]||[]).forEach(function(n){var k=cxKeyOf(cid,n);if(k)core[k]=1;});(qk["-"]||[]).forEach(function(n){delete core[cxKeyOf(cid,n)||cxNorm(n)];});}
+ var it={};Object.keys(r.it).forEach(function(f){it[f]=r.it[f].map(function(s){return s==null?[]:cxTag(cid,s);});});
+ c={v:g.v,cid:cid,q:x.q,o:x.o,it:x.it,st:x.st,pairs:x.pairs,n:x.n,r:x.r,core:Object.keys(core),items:it,ai:r.ai};try{Object.defineProperty(x,"_cxq",{value:c,writable:true,configurable:true,enumerable:false});}catch(e){}return c;}
+/* 키워드 파일의 문제 열쇠: 문제 id('단원|문제 글')의 짧은 해시(파일 크기를 줄이려고). tools/qkw_build.py가 충돌을 검사 */
+function qkwH(id){var h=2166136261;id=String(id);for(var i=0;i<id.length;i++){h^=id.charCodeAt(i);h=Math.imul(h,16777619);}return (h>>>0).toString(36);}
+var QKWB=null;function qkwBase(x){if(!QKWB){QKWB={};BANK.forEach(function(z){if(!QKWB[z.id])QKWB[z.id]=z;});}return QKWB[x.id]||null;}
+function qkwId(x){return x._qh||(x._qh=qkwH(x.id));}
+/* 이름 → 개념 키(대표 이름이나 다른 표기). 없으면 "" */
+function cxKeyOf(cid,n){var g=cxReg(cid),z=cxNorm(ckClean(n)||n);if(g.R[z])return z;var s=g.SF[z];return s&&s.length?s[0]:"";}
 function cxOn(cid,n){var v=(S.oorC||{})[cid+"|"+n];return !!v&&v%2===1;}
 function cxSet(cid,n,on){if(!S.oorC)S.oorC={};S.oorC[cid+"|"+n]=Date.now()*2+(on?1:0);CXV++;SKIDC=null;save();syncUp();}
-function cxAct(cid){return cxList(cid).filter(function(c){return cxOn(cid,c.n);});}
-function cxCount(cid){var o=S.oorC;if(!o)return 0;var any=false;for(var k in o)if(o[k]%2===1&&k.indexOf(cid+"|")===0){any=true;break;}return any?cxAct(cid).length:0;}/* 2.14.2.t10: 뺀 개념이 없으면 목록을 만들지 않음 */
+/* 켜진 범위 밖 개념: 저장된 이름(n, 되돌리기용) + 개념 키(k) + 대표 이름(cn) */
+function cxAct(cid){var o=S.oorC||{},out=[],g=cxReg(cid);Object.keys(o).forEach(function(key){if(key.indexOf(cid+"|")!==0||o[key]%2!==1)return;var n=key.slice(cid.length+1);if(n.charAt(0)==="#")return;var k=cxKeyOf(cid,n);if(!k)return;var e=g.R[k];out.push({n:n,k:k,cn:e.n,a:e.n,q:e.q,u:e.u,per:e.per,card:e.card,own:e.own,ks:e.ks});});return out.sort(function(a,b){return a.n<b.n?-1:1;});}
+function cxEset(act){var E={};act.forEach(function(c){E[c.k]=1;});return E;}
+function cxCount(cid){var o=S.oorC;if(!o)return 0;var any=false;for(var k in o)if(o[k]%2===1&&k.indexOf(cid+"|")===0&&k.charAt(cid.length+1)!=="#"){any=true;break;}return any?cxAct(cid).length:0;}/* 2.14.2.t10: 뺀 개념이 없으면 목록을 만들지 않음 */
 function cxTxt(v){return cxNorm(typeof v==="string"?v:"|"+JSON.stringify(v||"").replace(/","|":"|",|,"|\["|"\]|\{"|"\}|\[|\]/g,"|")+"|");}
-/* 개념 말 k가 글 t에 있나: "=말"은 따로 떨어진 항목(보기·짝 한 칸) 전체가 그 말일 때만 */
+/* 개념 말 k가 글 t에 있나(낱말 개수 셀 때·오답 카드 고를 때만): "=말"은 따로 떨어진 항목 전체가 그 말일 때만 */
 function cxKm(t,k){if(k[0]!=="=")return t.indexOf(k)>=0;k=k.slice(1);return t===k||t.indexOf("|"+k+"|")>=0;}
-function cxHas(t,act){for(var i=0;i<act.length;i++)for(var j=0;j<act[i].ks.length;j++){var k=act[i].ks[j];if(cxKm(t,k))return act[i].n;}return "";}
-/* 0 = 그대로, 1 = 보기·짝·항목만 바꾸거나 빼면 됨, 2 = 문제 제외(그 개념 자체를 묻는 문제)
-   2.10: 문제는 되도록 살리고 보기만 바꿈. 보기가 개념 이름 그대로면 같은 종류(cgCat)의 다른 개념으로 교체, 문장 보기면 빼기 */
-var CXSKIP=["e","id","_i","ck","_cxv","_cxr","hn"];
-function cxConcept(cid,o){var k=cxNorm(o),L=cxList(cid);for(var i=0;i<L.length;i++)if(L[i].ks.indexOf(k)>=0||L[i].ks.indexOf("="+k)>=0)return L[i];return null;}
-function cxRepl(x,c,used,act){var cid=UNIT_OF[x.u],near={},qt=cxTxt([x.q,x.p||"",x.tb||""]),cat=cgCat(c);(typeof nearUnits==="function"?nearUnits(x.u,2):[x.u]).forEach(function(u){near[u]=1;});
- var pool=cxList(cid).filter(function(z){return z!==c&&!cxOn(cid,z.n)&&!used[cxNorm(z.n)]&&!z.ks.some(function(k){return cxKm(qt,k);})&&!cxHas(cxTxt(z.n),act)&&cgCat(z)===cat&&!z.per===!c.per;});
+function ckHit(ks,E){for(var i=0;i<ks.length;i++)if(E[ks[i]])return true;return false;}
+function cxConcept(cid,o){var k=cxKeyOf(cid,o);if(!k)return null;var e=cxReg(cid).R[k];return e&&cxNorm(ckClean(o))===cxNorm(ckClean(o))&&e.ks.indexOf(cxNorm(ckClean(o)))>=0?e:null;}
+/* 오답 보기 교체: 같은 종류(cgCat)·인물은 인물끼리, 가까운 단원 먼저, 문제에 나온 개념·뺀 개념 제외 */
+function cxRepl(x,c,used,E){var cid=UNIT_OF[x.u],near={},T=cxQT(x),inq={},cat=cgCat(c);T.core.forEach(function(k){inq[k]=1;});Object.keys(T.items).forEach(function(f){T.items[f].forEach(function(ks){ks.forEach(function(k){inq[k]=1;});});});
+ (typeof nearUnits==="function"?nearUnits(x.u,2):[x.u]).forEach(function(u){near[u]=1;});
+ var pool=cxList(cid).filter(function(z){return z!==c&&!E[z.k]&&!inq[z.k]&&!used[cxNorm(z.n)]&&!z.own&&!ckHit(cxTag(cid,z.n),E)&&cgCat(z)===cat&&!z.per===!c.per;});
  var a=pool.filter(function(z){return near[z.u];});a=a.length?a:pool;return a.length?a[Math.floor(Math.random()*a.length)].n:null;}
-function cxOpts(x,opts,ai,act){var cid=UNIT_OF[x.u],used={},out=[],na=-1;opts.forEach(function(o){used[cxNorm(o)]=1;});
- opts.forEach(function(o,k){if(k===ai||!cxHas(cxTxt(o),act)){if(k===ai)na=out.length;out.push(o);return;}var c=cxConcept(cid,o),r=c?cxRepl(x,c,used,act):null;if(r){used[cxNorm(r)]=1;out.push(r);}});
- return {o:out,a:na};}
-function cxFix(x,dry){var cid=UNIT_OF[x.u],act=cxAct(cid);if(!act.length)return {r:0};var t=x.t;
- function all(){var o={};Object.keys(x).forEach(function(k){if(CXSKIP.indexOf(k)<0)o[k]=x[k];});return cxTxt(o);}
- if(!cxHas(all(),act))return {r:0};
- if((t==="mcq"||t==="cloze")&&x.o){var ai=t==="mcq"?x.a:x.o.indexOf(x.a);if(cxHas(cxTxt([x.q,x.p||"",x.tb||"",t==="cloze"?x.a:x.o[x.a]]),act)||ai<0)return {r:2};
-  var bad=x.o.filter(function(o,k){return k!==ai&&cxHas(cxTxt(o),act);});if(!bad.length)return {r:0};
-  if(/않은|아닌|틀린|옳지|거리가|관계없|해당하지|없는/.test(x.q)){var ko=x.o.map(function(o,k){return k;}).filter(function(k){return k===ai||!cxHas(cxTxt(x.o[k]),act);});if(ko.length<2)return {r:2};if(dry)return {r:1};var yn=Object.assign({},x,{o:ko.map(function(k){return x.o[k];})});if(t==="mcq")yn.a=ko.indexOf(ai);return {r:1,y:yn};}
-  var nr=bad.filter(function(o){return !cxConcept(cid,o);}).length;if(x.o.length-nr<2)return {r:2};if(dry)return {r:1};
-  var f=cxOpts(x,x.o,ai,act);if(f.o.length<2)return {r:2};var y=Object.assign({},x,{o:f.o});if(t==="mcq")y.a=f.a;return {r:1,y:y};}
- if(t==="slot"){if(cxHas(cxTxt(x.q),act)||x.kind==="sent")return {r:2};if(x.kind==="tbl"){var rs=x.r.filter(function(r){return !cxHas(cxTxt(r),act);});if(rs.length<2||!/\[\[/.test(JSON.stringify(rs)))return {r:2};return dry?{r:1}:{r:1,y:Object.assign({},x,{r:rs})};}
-  var bad={};x.n.forEach(function(n){if(cxHas(cxTxt(n[1]),act))bad[n[0]]=1;});var ch=true;while(ch){ch=false;x.n.forEach(function(n){if(!bad[n[0]]&&bad[n[2]]){bad[n[0]]=1;ch=true;}});}var ns=x.n.filter(function(n){return !bad[n[0]];});if(ns.length<3||!/\[\[/.test(JSON.stringify(ns)))return {r:2};return dry?{r:1}:{r:1,y:Object.assign({},x,{n:ns})};}
- if(t==="match"&&x.pairs){if(cxHas(cxTxt(x.q),act))return {r:2};var ps=x.pairs.filter(function(p){return !cxHas(cxTxt(p),act);});return ps.length>=2?{r:1,y:Object.assign({},x,{pairs:ps})}:{r:2};}
- if(t==="order"&&x.it){if(cxHas(cxTxt(x.q),act))return {r:2};var it=x.it.filter(function(v){return !cxHas(cxTxt(v),act);});return it.length>=3?{r:1,y:Object.assign({},x,{it:it})}:{r:2};}
- if((t==="drag"||t==="sort")&&x.it&&x.c){if(cxHas(cxTxt([x.q,x.cat]),act))return {r:2};var it2=[],c2=[];x.it.forEach(function(v,k){if(!cxHas(cxTxt(v),act)){it2.push(v);c2.push(x.c[k]);}});return it2.length>=3?{r:1,y:Object.assign({},x,{it:it2,c:c2})}:{r:2};}
- if(t==="bogi"&&x.st){if(cxHas(cxTxt([x.q,x.p||"",x.tb||""]),act))return {r:2};var pool=x.st.map(function(v,k){return [v,x.a.indexOf(k)>=0];}).concat(x.more||[]).filter(function(z){return !cxHas(cxTxt(z[0]),act);});
-  if(pool.length<3)return {r:2};var pk=null;for(var tr=0;tr<20;tr++){var c=shuf(pool).slice(0,Math.min(4,pool.length)),nt=c.filter(function(z){return z[1];}).length;if(nt>=1&&nt<c.length){pk=c;break;}}if(!pk)return {r:2};
+var CXNEG=/않은|아닌|틀린|옳지|거리가|관계없|해당하지|없는/;
+function cxFix(x,dry){var cid=UNIT_OF[x.u];if(!cid)return {r:0};var act=cxAct(cid);if(!act.length)return {r:0};var E=cxEset(act),T=cxQT(x),t=x.t,I=T.items;
+ if(ckHit(T.core,E))return {r:2};
+ var bad={},any=false;Object.keys(I).forEach(function(f){bad[f]=I[f].map(function(ks){var h=ckHit(ks,E);if(h)any=true;return h;});});if(!any)return {r:0};
+ function keep(f,arr){return arr.filter(function(v,k){return !bad[f][k];});}
+ if((t==="mcq"||t==="cloze")&&x.o){var ai=T.ai;if(ai<0)return {r:2};
+  if(CXNEG.test(String(x.q))){var ko=x.o.map(function(o,k){return k;}).filter(function(k){return k===ai||!bad.o[k];});if(ko.length<2)return {r:2};if(dry)return {r:1};var yn=Object.assign({},x,{o:ko.map(function(k){return x.o[k];})});if(t==="mcq")yn.a=ko.indexOf(ai);return {r:1,y:yn};}
+  var used={},out=[],na=-1;x.o.forEach(function(o){used[cxNorm(o)]=1;});
+  if(dry){var nr=x.o.filter(function(o,k){return bad.o[k]&&!cxConcept(cid,o);}).length;return x.o.length-nr>=2?{r:1}:{r:2};}
+  x.o.forEach(function(o,k){if(!bad.o[k]){if(k===ai)na=out.length;out.push(o);return;}var c=cxConcept(cid,o),r=c?cxRepl(x,c,used,E):null;if(r){used[cxNorm(r)]=1;out.push(r);}});
+  if(out.length<2||na<0)return {r:2};var y=Object.assign({},x,{o:out});if(t==="mcq")y.a=na;return {r:1,y:y};}
+ if(t==="match"&&x.pairs){var ps=keep("pairs",x.pairs);return ps.length>=2?{r:1,y:Object.assign({},x,{pairs:ps})}:{r:2};}
+ if(t==="order"&&x.it){var it=keep("it",x.it);if(it.length<3)return {r:2};var e2=x.e;if(x.yq&&x.e&&/^📅 /.test(x.e))e2="📅 "+x.e.slice(3).split(" → ").filter(function(v){return !ckHit(cxTag(cid,v),E);}).join(" → ");return {r:1,y:Object.assign({},x,{it:it,e:e2})};}
+ if((t==="drag"||t==="sort")&&x.it&&x.c){var it2=[],c2=[];x.it.forEach(function(v,k){if(!bad.it[k]){it2.push(v);c2.push(x.c[k]);}});return it2.length>=3?{r:1,y:Object.assign({},x,{it:it2,c:c2})}:{r:2};}
+ if(t==="bogi"&&x.st){var pool=x.st.map(function(v,k){return [v,x.a.indexOf(k)>=0,!bad.st[k]];}).concat((x.more||[]).map(function(m,k){return [m[0],m[1],!(bad.more&&bad.more[k])];})).filter(function(z){return z[2];});
+  if(pool.length<3)return {r:2};if(dry)return {r:1};/* 2.16.0: 보기 고르기는 옳은 것 0~전부 다 가능(옳은 것 없음 버튼) → 남은 문장에서 그냥 뽑음(dry 판정과 같게) */var pk=shuf(pool).slice(0,Math.min(4,pool.length));
   return {r:1,y:Object.assign({},x,{st:pk.map(function(z){return z[0];}),a:pk.map(function(z,k){return z[1]?k:-1;}).filter(function(k){return k>=0;}),more:null})};}
+ if(t==="slot"){var y2=Object.assign({},x);if(bad.so)y2.o=keep("so",x.o||[]);
+  if(x.kind==="tbl"&&bad.r&&bad.r.some(Boolean)){var rs=keep("r",x.r);if(rs.length<2||!/\[\[/.test(JSON.stringify(rs)))return {r:2};y2.r=rs;}
+  if(x.kind==="map"&&bad.n&&bad.n.some(Boolean)){var bd={};x.n.forEach(function(n,k){if(bad.n[k])bd[n[0]]=1;});var ch=true;while(ch){ch=false;x.n.forEach(function(n){if(!bd[n[0]]&&bd[n[2]]){bd[n[0]]=1;ch=true;}});}var ns=x.n.filter(function(n){return !bd[n[0]];});if(ns.length<3||!/\[\[/.test(JSON.stringify(ns)))return {r:2};y2.n=ns;}
+  return {r:1,y:y2};}
  return {r:2};}
+/* 테두리 있는 일치로 낱말 하나 세기(목록에 없는 낱말을 직접 넣기 전 개수 미리보기) */
+function ckTagWith(SF,t){var ws=ckSplit(t);for(var i=0;i<ws.length;i++){var acc="";for(var j=i;j<ws.length&&j<i+7;j++){var cs=ckComp(ckLast(ws[j]));for(var q=0;q<cs.length;q++)if(SF[acc+cxNorm(cs[q])])return true;acc+=cxNorm(ws[j]);if(acc.length>40)break;}}return false;}
+function cxCourseQ(cid){return BANK.filter(function(x){return UNIT_OF[x.u]===cid&&!isIntro(x.u);});}
+/* 개념마다 관련 문제 수(핵심+항목) — 한 번 세어 둠 */
+function cxCnt(cid){var g=cxReg(cid);if(g.CNT)return g.CNT;var m={};cxCourseQ(cid).forEach(function(x){var T=cxQT(x),s={};T.core.forEach(function(k){s[k]=1;});Object.keys(T.items).forEach(function(f){T.items[f].forEach(function(ks){ks.forEach(function(k){s[k]=1;});});});Object.keys(s).forEach(function(k){m[k]=(m[k]||0)+1;});});return g.CNT=m;}
+function cxAffect(cid,n){var k=cxKeyOf(cid,n);if(k)return cxCnt(cid)[k]||0;var z=cxNorm(n);if(z.length<2)return 0;var SF={};SF[z]=1;
+ return cxCourseQ(cid).filter(function(x){var r=ckRoles(x);return r.core.some(function(s){return ckTagWith(SF,s);})||Object.keys(r.it).some(function(f){return r.it[f].some(function(s){return s!=null&&ckTagWith(SF,s);});});}).length;}
+/* 문제에 나온 개념(핵심 먼저) */
+function cxFound(x){var cid=UNIT_OF[x.u],g=cxReg(cid),T=cxQT(x),seen={},out=[];function add(k){if(seen[k]||!g.R[k])return;seen[k]=1;out.push(g.R[k]);}
+ T.core.forEach(add);Object.keys(T.items).forEach(function(f){T.items[f].forEach(function(ks){ks.forEach(add);});});return out;}
+function cxIsOn(cid,c){return cxAct(cid).some(function(a){return a.k===c.k;});}
 /* 2.14.2.t13 현대사 주제로 통째로 빼기(희성): 경제사·사회·문화사·남북 관계사. 섹션 3 문제는 원래 주제 단원(x.ou)으로 가름: 11·14 경제, 12 사회·문화, 15 남북, 주제 파트 t2(경제/사회·문화를 낱말로)·t3 남북.
    켜고 끄기는 S.oorC["hk|#th:eco"]처럼 범위 밖 개념과 같은 곳에 저장(동기화 같이). 개념학습 문제는 그 개념이 그 주제 이름 쓰기 문제의 답일 때 같이 빠짐 */
 var THM={eco:["💰","경제사","경제 성장·석유 파동·외환 위기·시장 개방"],soc:["🎭","사회·문화사","산업화의 그늘·노동·대중문화·교육"],ns:["🤝","남북 관계사","남북 대화·공동 선언·정상 회담·교류"]},THECO=/경제|수출|석유|외환|IMF|금융|산업|공업|차관|성장|무역|FTA|자유 무역|농업|새마을|고속 국도|중화학|기업|시장 개방|금 모으기|우루과이|OECD|세계 무역/;
@@ -233,25 +376,23 @@ function thOf(x){if(!x||UNIT_OF[x.u]!=="hk")return null;var o=x.ou||x.u;if(o==="
 var THCN=null;function thCg(x){if(!x||!x.cg||!x.ck||!x.ck[0])return null;if(!THCN){THCN={};BANK.forEach(function(y){if(y.t!=="fill"||typeof y.a!=="string")return;var t=thOf(y),n=cgBase(y.a);if(!t)return;THCN[n]=THCN[n]===undefined||THCN[n]===t?t:"";});}return THCN[cgBase(x.ck[0])]||null;}
 function thOn(k){return cxOn("hk","#th:"+k);}
 function thCount(k){return BANK.filter(function(x){return thOf(x)===k;}).length;}
-function cxCheck(x){if(!x||!x.u||!S.oorC)return 0;if(x._cxv===CXV)return x._cxr;if(UNIT_OF[x.u]==="hk"){var th=thOf(x)||thCg(x);if(th&&thOn(th)){x._cxv=CXV;x._cxr=2;return 2;}}var r=cxFix(x,true).r;x._cxv=CXV;x._cxr=r;return r;}
-function cxTrim(x){var f=cxFix(x,false),y=f.r===1&&f.y?f.y:Object.assign({},x);y._cxv=CXV;y._cxr=0;return y;}
+function cxCheck(x){if(!x||!x.u||!S.oorC)return 0;if(x._cxv===CXV)return x._cxr;if(UNIT_OF[x.u]==="hk"){var th=thOf(x)||thCg(x);if(th&&thOn(th)){cxMemo(x,2);return 2;}}var r=cxFix(x,true).r;cxMemo(x,r);return r;}
+/* 2.16.0: 판정 기억은 숨은 속성으로(복사본·변형이 원래 문제의 판정을 물려받지 않게) */
+function cxMemo(x,r){try{Object.defineProperty(x,"_cxv",{value:CXV,writable:true,configurable:true,enumerable:false});Object.defineProperty(x,"_cxr",{value:r,writable:true,configurable:true,enumerable:false});}catch(e){x._cxv=CXV;x._cxr=r;}}
+function cxTrim(x){var f=cxFix(x,false),y=f.r===1&&f.y?f.y:Object.assign({},x);cxMemo(y,0);return y;}
 function cxIds(){var m={};if(!S.oorC)return m;BANK.forEach(function(x){if(cxCheck(x)===2)m[x.id]=1;});return m;}
-/* 문제에 나온 개념 찾기(해설 제외) */
-function cxFound(x){var cid=UNIT_OF[x.u],t=cxTxt(Object.keys(x).filter(function(k){return ["e","id","_i","ck","_cxv","_cxr","hn"].indexOf(k)<0;}).map(function(k){return x[k];}));
- return cxList(cid).filter(function(c){return c.ks.some(function(k){return cxKm(t,k);});}).sort(function(a,b){return b.n.length-a.n.length;});}
-function cxAffect(cid,n){var c=cxList(cid).filter(function(z){return z.n===n;})[0];if(!c){var z0=cxNorm(n);if(z0.length<2)return 0;c={ks:[z0]};}return BANK.filter(function(x){return UNIT_OF[x.u]===cid&&!isIntro(x.u)&&(function(t){return c.ks.some(function(k){return cxKm(t,k);});})(cxTxt([x.q,x.o||"",typeof x.a==="string"?x.a:"",x.pairs||x.it||x.st||x.tk||""]));}).length;}
-function cxSheet(x,after){var cid=x?UNIT_OF[x.u]:S.course,found=x?cxFound(x):[],pick={};
+function cxSheet(x,after){var cid=x?UNIT_OF[x.u]:S.course,found=x?cxFound(x):[],core={},pick={};if(x)cxQT(x).core.forEach(function(k){core[k]=1;});
  var h='<div class="sheet"><div class="sh-in"><div class="qt">📌 범위 밖 개념 빼기</div><div class="small" style="margin-bottom:8px">시험 범위가 아닌 개념·인물을 고르면 그게 중요하게 나오는 문제는 레슨·복습·실전·오답노트 어디서도 안 나와. (오답 보기나 짝·순서 항목으로만 나오면 문제는 그대로 두고 그 보기만 다른 개념으로 바꾸거나 빼) 📌 시험 범위 설정에서 언제든 되돌릴 수 있어.</div>'+
   (x?'<div class="cxh">이 문제에 나온 개념</div><div id="cxf">'+(found.length?'':'<div class="small">이 문제에서 찾은 개념이 없어. 아래에서 검색해 봐.</div>')+'</div>':'')+
   '<input class="inp" id="cxq" placeholder="🔍 개념·인물 검색 (예: 남북 협상)" autocomplete="off"><div id="cxr"></div><div class="cxbtns"><button class="shx" id="cxc" aria-label="취소">✕</button><button class="btn" id="cxok" disabled>범위 밖으로 빼기</button></div></div></div>',sh=$(h);document.body.appendChild(sh);
- function row(c){var on=cxOn(cid,c.n);return '<button class="unit rgopt cxo'+(pick[c.n]?" on":"")+'" data-cx="'+esc(c.n)+'"'+(on?' disabled':'')+'><span class="tx"><div class="t1">'+esc(c.n)+'</div><div class="t2">'+(c.per?'인물 · ':c.card?'🗂️ 카드 · ':'')+(on?'이미 범위 밖':'관련 문제 약 '+cxAffect(cid,c.n)+'개')+'</div></span><span class="rgck">'+(pick[c.n]?"✓":"")+'</span></button>';}
+ function row(c,qk){var on=c.k?cxIsOn(cid,c):cxOn(cid,c.n),al=qk&&c.sf&&cxNorm(c.n).indexOf(qk)<0?c.ks.filter(function(z){return z.indexOf(qk)>=0;}).map(function(z){return c.sf[z];})[0]:"";return '<button class="unit rgopt cxo'+(pick[c.n]?" on":"")+'" data-cx="'+esc(c.n)+'"'+(on?' disabled':'')+'><span class="tx"><div class="t1">'+esc(c.n)+'</div><div class="t2">'+(x&&c.k&&found.indexOf(c)>=0?(core[c.k]?'<b>문제 핵심</b> · ':'보기·항목 · '):'')+(c.per?'인물 · ':c.card?'🗂️ 카드 · ':'')+(al?'\''+esc(al)+'\'(으)로도 써 · ':'')+(on?'이미 범위 밖':'관련 문제 약 '+cxAffect(cid,c.n)+'개')+'</div></span><span class="rgck">'+(pick[c.n]?"✓":"")+'</span></button>';}
  function bind(el){el.querySelectorAll("[data-cx]").forEach(function(b){b.onclick=function(){var n=b.getAttribute("data-cx");if(pick[n])delete pick[n];else pick[n]=1;sh.querySelectorAll('[data-cx]').forEach(function(z){if(z.getAttribute("data-cx")===n){z.classList.toggle("on",!!pick[n]);z.querySelector(".rgck").textContent=pick[n]?"✓":"";}});sh.querySelector("#cxok").disabled=!Object.keys(pick).length;};});}
  var cf=sh.querySelector("#cxf");if(cf&&found.length){cf.innerHTML=found.map(row).join("");bind(cf);}
- var q=sh.querySelector("#cxq"),rr=sh.querySelector("#cxr");q.oninput=function(){var k=cxNorm(q.value);if(!k){rr.innerHTML="";return;}var hit=cxList(cid).filter(function(c){return c.ks.some(function(z){return z.indexOf(k)>=0;});}).slice(0,8),raw=q.value.trim().replace(/\s+/g," "),ex=hit.some(function(c){return cxNorm(c.n)===k;}),na=k.length>=2&&!ex?cxAffect(cid,raw):0;
-  rr.innerHTML=hit.map(row).join("")+(na?'<button class="unit rgopt cxo'+(pick[raw]?" on":"")+'" data-cx="'+esc(raw)+'"><span class="tx"><div class="t1">✏️ \''+esc(raw)+'\' 들어간 문제 빼기</div><div class="t2">목록에 없는 낱말 · 관련 문제 약 '+na+'개</div></span><span class="rgck">'+(pick[raw]?"✓":"")+'</span></button>':'')+(!hit.length&&!na?'<div class="small">찾는 개념이 없어</div>':'');bind(rr);};
+ var q=sh.querySelector("#cxq"),rr=sh.querySelector("#cxr");q.oninput=function(){var k=cxNorm(q.value);if(!k){rr.innerHTML="";return;}var hit=cxList(cid).filter(function(c){return !c.own&&c.ks.some(function(z){return z.indexOf(k)>=0;});}).sort(function(a,b){function sc(c){return c.ks.indexOf(k)>=0?0:c.ks.some(function(z){return z.indexOf(k)===0;})?1:2;}return sc(a)-sc(b)||a.n.length-b.n.length;}).slice(0,8),raw=q.value.trim().replace(/\s+/g," "),ex=!!cxKeyOf(cid,q.value),na=k.length>=2&&!ex?cxAffect(cid,raw):0;
+  rr.innerHTML=hit.map(function(c){return row(c,k);}).join("")+(na?'<button class="unit rgopt cxo'+(pick[raw]?" on":"")+'" data-cx="'+esc(raw)+'"><span class="tx"><div class="t1">✏️ \''+esc(raw)+'\' 들어간 문제 빼기</div><div class="t2">목록에 없는 낱말 · 관련 문제 약 '+na+'개</div></span><span class="rgck">'+(pick[raw]?"✓":"")+'</span></button>':'')+(!hit.length&&!na?'<div class="small">찾는 개념이 없어</div>':'');bind(rr);};
  sh.querySelector("#cxc").onclick=function(){sh.remove();};
  sh.querySelector("#cxok").onclick=function(){var ns=Object.keys(pick);ns.forEach(function(n){cxSet(cid,n,true);});sh.remove();toast("범위 밖으로 뺐어: "+ns.join(", "));if(after)after();};}
-function cxManage(cid,box){var act=cxAct(cid),lf=cvLeft(cid);box.innerHTML=(cid==="hk"?'<div class="cxh">🧩 현대사 주제로 통째로 빼기</div><div class="throw">'+Object.keys(THM).map(function(k){var on=thOn(k);return '<button class="thb'+(on?" on":"")+'" data-th="'+k+'"><b>'+THM[k][0]+' '+THM[k][1]+(on?' · 뺌':'')+'</b><small>'+THM[k][2]+' · '+thCount(k)+'문제</small></button>';}).join("")+'</div>':'')+'<div class="small" style="margin:4px 0 2px">아직 한 번도 안 물어본 개념 <b>'+lf+'개</b> · 레슨·복습에서 먼저 나와</div><div class="cxh">범위 밖 개념 '+(act.length?act.length+'개':'')+'</div>'+(act.length?act.map(function(c){return '<div class="cxrow"><span>'+esc(c.n)+'</span><button class="cxun" data-un="'+esc(c.n)+'">되돌리기</button></div>';}).join(""):'<div class="small">문제를 풀다가 📌 버튼으로 범위 밖 개념을 뺄 수 있어.</div>')+'<button class="btn ghost" id="cxadd">＋ 개념 검색해서 빼기</button>';
+function cxManage(cid,box){var act=cxAct(cid),lf=cvLeft(cid);box.innerHTML=(cid==="hk"?'<div class="cxh">🧩 현대사 주제로 통째로 빼기</div><div class="throw">'+Object.keys(THM).map(function(k){var on=thOn(k);return '<button class="thb'+(on?" on":"")+'" data-th="'+k+'"><b>'+THM[k][0]+' '+THM[k][1]+(on?' · 뺌':'')+'</b><small>'+THM[k][2]+' · '+thCount(k)+'문제</small></button>';}).join("")+'</div>':'')+'<div class="small" style="margin:4px 0 2px">아직 한 번도 안 물어본 개념 <b>'+lf+'개</b> · 레슨·복습에서 먼저 나와</div><div class="cxh">범위 밖 개념 '+(act.length?act.length+'개':'')+'</div>'+(act.length?act.map(function(c){return '<div class="cxrow"><span>'+esc(c.n)+(c.cn&&cxNorm(c.cn)!==cxNorm(c.n)?' <small>→ '+esc(c.cn)+'</small>':'')+'</span><button class="cxun" data-un="'+esc(c.n)+'">되돌리기</button></div>';}).join(""):'<div class="small">문제를 풀다가 📌 버튼으로 범위 밖 개념을 뺄 수 있어.</div>')+'<button class="btn ghost" id="cxadd">＋ 개념 검색해서 빼기</button>';
  box.querySelectorAll("[data-un]").forEach(function(b){b.onclick=function(){cxSet(cid,b.getAttribute("data-un"),false);toast("다시 범위에 넣었어");cxManage(cid,box);};});
  box.querySelector("#cxadd").onclick=function(){cxSheet(null,function(){cxManage(cid,box);});};
  box.querySelectorAll("[data-th]").forEach(function(b){b.onclick=function(){var k=b.dataset.th,on=!thOn(k);cxSet("hk","#th:"+k,on);toast(on?THM[k][1]+"를 범위에서 뺐어":THM[k][1]+"를 다시 넣었어");cxManage(cid,box);};});}
@@ -318,19 +459,22 @@ var HAYW={};function hayWith(k){if(HAYW[k])return HAYW[k];return HAYW[k]=trueHay
 var CLZX={"제헌국회":["반민족행위처벌법","농지개혁법","귀속재산처리법","국가보안법","정부조직법","제헌헌법","대한민국헌법"]};
 function alsoTrueP(post,d){var p=String(post).replace(/\s/g,"").replace(/^(은|는|이|가|을|를)/,"").replace(/[.?!]+$/,""),dd=String(d).replace(/\s/g,"");if(p.length<4||dd.length<2)return false;for(var k in CLZX){if((p.indexOf(k+"가만들")===0||p.indexOf(k+"에서만들")===0||p.indexOf(k+"가제정")===0)&&CLZX[k].indexOf(dd)>=0)return true;}return hayWith(p).some(function(h){return h.indexOf(dd)>=0;});}
 function alsoTrue(pre,d){var m=String(pre).trim().match(/([가-힣A-Za-z0-9·]+(?:\s[가-힣A-Za-z0-9·]+)?)(은|는|이|가)$/);if(!m)return false;var sub=m[1].replace(/\s/g,""),dd=String(d).replace(/\s/g,"");if(sub.length<2||dd.length<2)return false;if(CLZX[sub]&&CLZX[sub].indexOf(dd)>=0)return true;return hayWith(sub).some(function(h){return h.indexOf(dd)>=0;});}
-function clzConcept(x,q){var cid=UNIT_OF[x.u];if(!cid||typeof cxList!=="function")return null;var L=cxList(cid).filter(function(c){return c.n.length>=2&&!cxOn(cid,c.n);}).sort(function(a,b){return b.n.length-a.n.length;});
+function clzConcept(x,q){var cid=UNIT_OF[x.u];if(!cid||typeof cxList!=="function")return null;var E0=cxEset(cxAct(cid)),L=clzList(cid).filter(function(c){return c.n.length>=2&&!ckHit(cxTag(cid,c.n),E0);}).sort(function(a,b){return b.n.length-a.n.length;});
  for(var i=0;i<L.length;i++){var c=L[i],k=q.indexOf(c.n);if(k<0||q.indexOf(c.n,k+1)>=0)continue;var pre=q.slice(0,k),post=q.slice(k+c.n.length);if(/[가-힣A-Za-z0-9]$/.test(pre)||!CLZP.test(post))continue;
-  var cat=cgCat(c),qt=cxTxt(q),used={};used[cxNorm(c.n)]=1;var near={};(typeof nearUnits==="function"?nearUnits(x.u,2):[x.u]).forEach(function(u){near[u]=1;});
-  var pool=L.filter(function(z){return z!==c&&cgCat(z)===cat&&!z.per===!c.per&&!z.ks.some(function(kk){return cxKm(qt,kk);})&&z.n.indexOf(c.n)<0&&c.n.indexOf(z.n)<0&&!alsoTrue(pre,z.n)&&!alsoTrueP(post,z.n);});
-  var ds=shuf(pool.filter(function(z){return near[z.u];})).concat(shuf(pool.filter(function(z){return !near[z.u];}))).map(function(z){return z.n;}).filter(function(n,j,a){return a.indexOf(n)===j;}).slice(0,3);
+  /* 2.16.0: 오답 카드는 생성 엔진(gPick)으로 — 같은 종류·대단원·시기, 이 문장에 넣어도 맞는 말은 제외 */
+  var ds=gDistractNames(cid,x.u,c.n,pre+" ___ "+post,[c.n],3,pre,post);
   if(ds.length<2)continue;return {q:pre+"___"+post,a:c.n,o:[c.n].concat(ds)};}
  return null;}
 function oxCloze(x){if(!x||x.t!=="ox")return null;var op=typeof OXP!=="undefined"?OXP[(x.ou||x.u)+"|"+x.q]:null;
  if(op){var T=x.a?x.q:op[0],F=(x.a?[]:[x.q]).concat(op[1]||[]),g={};F.forEach(function(f){var d=clzSpan(T,f);if(!d)return;var k=d.p+"|"+d.q;(g[k]=g[k]||{d:d,f:[]}).f.push(d.f);});
   var best=null;Object.keys(g).forEach(function(k){if(!best||g[k].f.length>best.f.length)best=g[k];});
   if(best){var tk=T.split(" "),fs=best.f.filter(function(f,j,a){return a.indexOf(f)===j&&f!==best.d.t;}).slice(0,3);
-   if(fs.length){var q0=tk.slice(0,best.d.p).join(" "),q1=tk.slice(tk.length-best.d.q).join(" ");return Object.assign({},x,{t:"cloze",q:(q0?q0+" ":"")+"___"+(q1?" "+q1:""),a:best.d.t,o:[best.d.t].concat(fs),e:"옳은 문장: "+T+(x.e?"\n"+x.e:"")});}}
-  if(!x.a)return null;}
+   if(fs.length){var q0=tk.slice(0,best.d.p).join(" "),q1=tk.slice(tk.length-best.d.q).join(" "),an=best.d.t,ga=fs.slice();
+    /* 2.16.0: 보기가 모두 같은 끝말('…년이다.')로 끝나면 그 끝말은 문장 쪽으로, 카드가 2장뿐이고 정답이 개념 이름이면 생성 엔진으로 오답을 채움(2장 = 반반 찍기라 너무 쉬움) */
+    var all=[an].concat(fs),sf=(String(an).match(/(이다|였다|이었다|다)?[.!?]$/)||[""])[0];if(sf&&all.every(function(z){return String(z).slice(-sf.length)===sf;})&&all.every(function(z){return String(z).length>sf.length;})){all=all.map(function(z){return String(z).slice(0,-sf.length);});an=all[0];fs=all.slice(1);ga=fs.slice();q1=(sf+(q1?" "+q1:"")).trim();var att=1;}
+    var cid0=UNIT_OF[x.u];if(fs.length<2&&gNameish(an)&&gEnt(cid0,an)){var more=gDistractNames(cid0,x.u,an,(q0+" ___ "+q1),[an].concat(fs),3-fs.length,q0,q1);fs=fs.concat(more);}
+    if(fs.length>=2){var qq=(q0?q0+" ":"")+"___"+(q1?((att||/^[.!?]/.test(q1))?"":" ")+q1:"");return Object.assign({},x,{t:"cloze",q:qq,a:an,o:[an].concat(fs),_ga:ga,e:"옳은 문장: "+T+(x.e?"\n"+x.e:"")});}}}
+  if(!x.a&&!T)return null;var c0=clzConcept(x,String(T));if(c0)return Object.assign({},x,{t:"cloze",q:c0.q,a:c0.a,o:c0.o,e:"옳은 문장: "+T+(x.e?"\n"+x.e:"")});return null;}
  if(!x.a)return null;var c=clzConcept(x,String(x.q));if(!c)return null;return Object.assign({},x,{t:"cloze",q:c.q,a:c.a,o:c.o,e:"옳은 문장: "+x.q+(x.e?"\n"+x.e:"")});}
 function mcqBlank(q,o){var st=mcqStmt(q,o);if(!st)return null;var m=String(q).match(/^(.{4,80}?)(은|는)\?$/);return m?m[1]+m[2]+" ___이다.":null;}
 function ovPick(pool,n){var o=pickFresh(pool,pool.length),gs={},out=[];o.forEach(function(x){if(out.length>=n)return;if(x.g){if(gs[x.g])return;gs[x.g]=1;}out.push(x);});return out;}
@@ -346,7 +490,9 @@ function mapPoolQ(x){var LB=["(가)","(나)","(다)","(라)"],n=x.o.length,pts=x
  var pick=[ans];shuf(x.mp).forEach(function(c){if(pick.length>=n)return;if(pick.every(function(p){return far(p,c);})&&dots.every(function(d){return Math.abs(d[0]-c[0])+Math.abs(d[1]-c[1])*0.8>=thr*0.7;}))pick.push(c);});if(pick.length<n)return null;
  var lab=shuf(LB.slice(0,n)),m2=Object.assign({},x.map,{pts:pick.map(function(p,k){return [p[0],p[1],lab[k]];}).concat(dots)});
  return Object.assign({},x,{map:m2,a:LB.indexOf(lab[0]),_i:1});}
-function instQ(x){if(!x||x._i||x.gen)return x;if(x.flq)return flInst(x);
+/* 2.16.0 생성 엔진 v2(qgen.js): 반복 출제 변형은 모두 루브릭 거름망(gGate)을 거침 — 통과 못 하면 고쳐 보고, 안 되면 원래 문제 */
+function instQ(x){var y=instQ0(x);if(x&&x._kt&&y&&y.t!==x.t)y=x;if(x&&x.fam&&y&&y.t==="cloze"&&y.o&&typeof gJosaFix==="function"&&y.q!==gJosaFix(y.q,y.o))y=Object.assign({},y,{q:gJosaFix(y.q,y.o)});if(!x||x._i||x.gen||x.fam||typeof gGate!=="function")return y;return gGate(y,x);}
+function instQ0(x){if(!x||x._i||x.gen)return x;if(x.flq)return flInst(x);
  if(x.t==="mcq"&&x.xa&&x.xa.length){var a0=x.o[x.a],pl=[a0].concat(x.xa).filter(function(z){return x.o.indexOf(z)<0||z===a0;}),lst=(S.xal||{})[x.id],c0=pl.filter(function(z){return z!==lst;});var pk=c0[Math.floor(Math.random()*c0.length)]||a0;if(!S.xal)S.xal={};S.xal[x.id]=pk;
   if(pk!==a0){var o2=x.o.slice();o2[x.a]=pk;var e0=String(x.e||""),key=a0.replace(/\s/g,"").slice(0,4);var aw=String(a0).split(/[^가-힣A-Za-z0-9]+/).map(function(w){return w.replace(/(으로|에서|이다|했다|되었다|은|는|이|가|을|를|의|에|와|과|로)$/,"");}).filter(function(w){return w.length>=2&&!/^(정부|한국|사건|운동)$/.test(w);}),old=e0&&(e0.replace(/\s/g,"").indexOf(key)>=0||aw.some(function(w){return e0.indexOf(w)>=0;}));var xe=typeof XE!=="undefined"&&XE[pk];
   x=Object.assign({},x,{o:o2,e:"'"+pk+"'은(는) 사실과 달라."+(xe?" "+xe:"")+(e0&&!old?"\n"+e0:"")});}}
@@ -358,12 +504,13 @@ function instQ(x){if(!x||x._i||x.gen)return x;if(x.flq)return flInst(x);
  if(x.g&&(unitOf(x.u)||{}).ov){var gv=ovVar(Object.assign({},x));if(gv)x=gv;else x=Object.assign({},x);if(x.t==="mcq"&&/때문에 어떻게 됐을까\?$/.test(x.q))x.q=x.q.replace(/이 때문에 어떻게 됐을까\?$/,OVQ[Math.floor(Math.random()*OVQ.length)]);if(x.t==="mcq"&&!x.tb){var ord=shuf(x.o.map(function(o,k){return k;}));x.o=ord.map(function(k){return x.o[k];});x.a=ord.indexOf(x.a);}x._i=1;return x;}
  if(x.nmr&&Math.random()<0.5){var dd=[x.nmr.d].concat(x.nmr.od);if(dd.length>=3)return Object.assign({},x,{_i:1,q:"'"+x.nmr.n+"'에 해당하는 흐름은?",o:dd,a:0,e:"✅ "+x.nmr.n+"\n= "+x.nmr.d});}
  var y=null,r=(S.items||{})[x.id]||{},rep=(r.seen||0)>0;
- if(x.t==="bogi"&&x.more&&x.more.length){var pool=x.st.map(function(t,k){return [t,x.a.indexOf(k)>=0];}).concat(x.more),pk;for(var tr=0;tr<20;tr++){pk=shuf(pool).slice(0,4);var nt=pk.filter(function(z){return z[1];}).length;if(nt>=1&&nt<=3)break;}
-  y=Object.assign({},x,{st:pk.map(function(z){return z[0];}),a:pk.map(function(z,k){return z[1]?k:-1;}).filter(function(k){return k>=0;})});}
+ if(x.t==="bogi"&&x.more&&x.more.length){var pool=x.st.map(function(t,k){return [t,x.a.indexOf(k)>=0];}).concat(x.more),pk;var pT=shuf(pool.filter(function(z){return z[1];})),pF=shuf(pool.filter(function(z){return !z[1];})),tg=[0,1,1,2,2,3,3,4][Math.floor(Math.random()*8)];tg=Math.max(4-pF.length,Math.min(tg,pT.length));pk=shuf(pT.slice(0,tg).concat(pF.slice(0,4-tg)));
+  var oF=x.st.filter(function(t,k){return x.a.indexOf(k)<0;}),shF=pk.map(function(z,k){return z[1]?"":BG[k]+". "+z[0];}).filter(Boolean),keepE=x.e&&pk.some(function(z){return oF.indexOf(z[0])>=0;});
+  y=Object.assign({},x,{st:pk.map(function(z){return z[0];}),a:pk.map(function(z,k){return z[1]?k:-1;}).filter(function(k){return k>=0;}),e:(keepE?x.e+"\n":"")+(shF.length?"틀린 문장: "+shF.join(" / "):"보기 네 개가 모두 옳은 문장이야.")});}
  else if(x.t==="spot"&&x.vs&&x.vs.length){var ct=x.tk.slice();ct[x.w]=x.fix;var vs=[[x.w,x.tk[x.w],x.e]].concat(x.vs),v=vs[Math.floor(Math.random()*vs.length)],tk=ct.slice();tk[v[0]]=v[1];
   y=Object.assign({},x,{tk:tk,w:v[0],fix:ct[v[0]],q:tk.join(" "),e:v[2]||("옳은 표현: "+ct[v[0]])});}
- else if(!rep&&x.t==="fill"&&!x.cg&&firstMeet(x)){var k0=aKind(x),cand=BANK.filter(function(z){return z.u===x.u&&z.t==="fill"&&z.a!==x.a&&(x.alt||[]).indexOf(z.a)<0&&!/^[0-9]/.test(z.a);}),dn=shuf(cand.filter(function(z){return aKind(z)===k0;})).concat(shuf(cand.filter(function(z){return aKind(z)!==k0;}))).map(function(z){return z.a;}).filter(function(a,j,arr){return arr.indexOf(a)===j;}).slice(0,3);if(dn.length>=2)y=Object.assign({},x,{t:"mcq",nw:x.a,q:x.q+"\n→ 이 설명에 해당하는 것은?",o:shuf([x.a].concat(dn)),e:"✨ 새 개념: "+x.a+"\n= "+x.q+(x.e?"\n("+x.e+")":"")});if(y)y.a=y.o.indexOf(x.a);}
- else if(rep&&x.t==="fill"&&Math.random()<0.5){var ds=shuf(BANK.filter(function(z){return z.u===x.u&&z.t==="fill"&&z.a!==x.a&&(x.alt||[]).indexOf(z.a)<0;}).map(function(z){return z.a;}).filter(function(a,j,arr){return arr.indexOf(a)===j;})).slice(0,3);if(ds.length>=2)y=Object.assign({},x,{t:"mcq",q:x.q+"\n→ 이것은?",o:[x.a].concat(ds),a:0});}
+ else if(!rep&&x.t==="fill"&&!x.cg&&firstMeet(x)){var dn=gDistractNames(UNIT_OF[x.u],x.u,x.a,x.q,[x.a].concat(x.alt||[]),3);if(dn.length>=2)y=Object.assign({},x,{t:"mcq",nw:x.a,q:x.q+"\n→ 이 설명에 해당하는 것은?",o:shuf([x.a].concat(dn)),e:"✨ 새 개념: "+x.a+"\n= "+x.q+(x.e?"\n("+x.e+")":"")});if(y)y.a=y.o.indexOf(x.a);}
+ else if(rep&&x.t==="fill"&&Math.random()<0.5){var ds=gDistractNames(UNIT_OF[x.u],x.u,x.a,x.q,[x.a].concat(x.alt||[]),3);if(ds.length>=2){var o3=shuf([x.a].concat(ds));y=Object.assign({},x,{t:"mcq",q:x.q+"\n→ 이것은?",o:o3,a:o3.indexOf(x.a)});}}
  else if(rep&&x.t==="mcq"&&!x.tb&&!x.p&&x.o&&x.o.length>=3&&!x.src&&x.o.every(function(o){return mcqStmt(x.q,o);})&&Math.random()<0.4){
   y=Object.assign({},x,{t:"cloze",q:mcqBlank(x.q,x.o[x.a]),a:x.o[x.a],o:x.o.slice(),e:"옳은 문장: "+mcqStmt(x.q,x.o[x.a])+"\n"+(x.e||"")});}
  var xc=x.t==="ox"&&!x.cg?oxCloze(x):null;if(xc)y=xc;
@@ -387,14 +534,14 @@ var SUFC=[["mil",/(군|군대|연군|의용대|독립군)$/],["bat",/(전투|대
 function tCat(a){a=String(a).trim();for(var i=0;i<SUFC.length-1;i++)if(SUFC[i][1].test(a))return SUFC[i][0];var w=a.split(/\s+/);return w.length>1?"x:"+w[w.length-1]:"etc";}
 var VSTOP=/^(단체|조직|사건|정부|운동|결성|이후|당시|중심|주도|한국|조선|일본|중국|일제|미국|소련|세력|전쟁|활동|무장|독립|민족|국내|국외|정책|만든|만들|대한|다음|설명|해당|인물|무엇|누구|어디|지역|부대|전투)$/;
 function qToks(t){return String(t).split(/[^0-9A-Za-z가-힣]+/).map(function(w){return w.replace(/(에서|으로|에게|까지|부터|은|는|이|가|을|를|의|에|와|과|로|도|만|이다|했다|한)$/,"");}).filter(function(w){return w.length>=3&&!VSTOP.test(w);});}
-function safeCand(c,x,used){var txt=String(x.q)+" "+String(x.e||""),tk=qToks(txt);if(txt.indexOf(c.a)>=0)return false;if(used.some(function(o){o=String(o);return o===c.a||(o.length>=2&&c.a.length>=2&&(o.indexOf(c.a)>=0||c.a.indexOf(o)>=0));}))return false;
+function safeCand(c,x,used){var txt=String(x.q)+" "+String(x.e||""),tk=qToks(txt);if(txt.indexOf(c.a)>=0)return false;var ca=String(c.a).replace(/\s/g,"");if(used.some(function(o){o=String(o).replace(/\s/g,"");return o===ca||(o.length>=2&&ca.length>=2&&(o.indexOf(ca)>=0||ca.indexOf(o)>=0));}))return false;/* 2.15.1.t9 띄어쓰기만 다른 보기(한국광복군/한국 광복군) 중복 방지 */
  return !tk.some(function(w){return String(c.q).indexOf(w)>=0;});}
 function mcqStmt(q,o){q=String(q);o=String(o);if(/\n|옳은|옳지|않은|아닌|틀린|모두|보기|〈|\(가\)|순서|무엇|누구|어디|언제|몇|어느|알맞은|가장|것은\?$/.test(q))return null;if(/^(이|위|아래|밑줄|그) /.test(q)||o.length>14||/[→,()]|[다함음]$/.test(o))return null;var m=q.match(/^(.{4,80}?)(은|는)\?$/);if(!m)return null;var c=o.charCodeAt(o.length-1),bt=c>=0xAC00&&c<=0xD7A3?((c-0xAC00)%28>0):true;return m[1]+m[2]+" "+o+(bt?"이다.":"다.");}
-function mcqVar(x){if(x.cg||x.tb||x.p||!x.o||x.o.length<3)return null;var ans=String(x.o[x.a]);if(/옳은|옳지|않은|아닌|틀린|모두|보기|〈|순서|해당하지|관계없|거리가/.test(x.q))return null;
- if(x.o.some(function(o){o=String(o);return o.length>16||/[0-9]/.test(o);}))return null;var c0=tCat(ans);if(!/^(mil|bat|war|mov|gov|pty|dip|body|per)$/.test(c0))return null;
- var ex0=String(x.e||""),ds=x.o.map(function(_,k){return k;}).filter(function(k){var ob=String(x.o[k]).replace(/\s*(전투|사건|운동|군|당)$/,"");return k!==x.a&&tCat(x.o[k])===c0&&ex0.indexOf(ob)<0&&ex0.indexOf(String(x.o[k]))<0;});if(!ds.length)return null;
- var pool=shuf(varPool(x.u).filter(function(c){return tCat(c.a)===c0&&safeCand(c,x,x.o);}));if(!pool.length)return null;
- var o=x.o.slice(),n=Math.random()<0.35&&pool.length>=2&&ds.length>=2?2:1;shuf(ds).slice(0,n).forEach(function(k,j){o[k]=pool[j].a;});
+function mcqVar(x){if(x.cg||x.tb||x.p||!x.o||x.o.length<3)return null;var ans=String(x.o[x.a]),cid=UNIT_OF[x.u];if(cid!=="hk"&&cid!=="ss")return null;if(/옳은|옳지|않은|아닌|틀린|모두|보기|〈|순서|해당하지|관계없|거리가/.test(x.q))return null;
+ if(!x.o.every(gNameish))return null;var ea=gEnt(cid,ans);if(!ea)return null;
+ /* 2.16.0: 오답 1~2개를 생성 엔진으로 교체 — 해설에 나온 보기(함정 설명이 걸린 것)는 그대로 */
+ var ex0=String(x.e||""),ds=x.o.map(function(_,k){return k;}).filter(function(k){var ob=String(x.o[k]).replace(/\s*(전투|사건|운동|군|당)$/,"");return k!==x.a&&ex0.indexOf(ob)<0&&ex0.indexOf(String(x.o[k]))<0&&gEnt(cid,x.o[k]);});if(!ds.length)return null;
+ var n=Math.random()<0.35&&ds.length>=2?2:1,pk=gPick(ea,{n:n,stem:x.q,ex:x.o});if(!pk.length)return null;var o=x.o.slice();shuf(ds).slice(0,pk.length).forEach(function(k,j){o[k]=pk[j].a;});
  return Object.assign({},x,{o:o});}
 function cgVar(x){var id=String(x.id||"");if(!x.ck||x.nw)return null;var term=x.ck[0],me=null;cgTerms(x.u).forEach(function(t){if(t.a===term)me=t;});if(!me)return null;var c0=cgCat(me);if(c0==="etc")return null;
  function nr(z){var t=null;cgTerms(z.u).forEach(function(w){if(w.a===z.a)t=w;});return cgLinked(me,z)||(t&&cgYr(me,t));}
@@ -431,7 +578,7 @@ function cgTerms1(uid){var seen={},out=[];var uu=unitOf(uid);if(uu&&uu.rv)return
  return out;}
 function cgBase(a){return String(a).replace(/\([^)]*\)/g,"").replace(/\s+/g," ").trim();}
 function cgWords(a){return cgBase(a).split(/[\s·,]+/).map(function(w){return w.replace(/(을|를|은|는|이|가|의|에|와|과|로|으로|한|통한)$/,"");}).filter(function(w){return w.length>=2;});}
-var CGLINK=[["국회 간선","국회에서 간접 선출"],["2·4 정치 파동","2·4 파동"],["좌우 합작 7원칙","좌우 합작 위원회"],["부통령 당선","장면 정부"],["남한 농지 개혁","농지 개혁법"]].concat((typeof CKS!=="undefined"&&CKS.link)||[]);
+var CGLINK=[["국민 직선 5년 단임","대통령 직선제"],["국민 직선 5년 단임","대통령 직선제 개헌"],["국회 간선","국회에서 간접 선출"],["2·4 정치 파동","2·4 파동"],["좌우 합작 7원칙","좌우 합작 위원회"],["부통령 당선","장면 정부"],["남한 농지 개혁","농지 개혁법"]].concat((typeof CKS!=="undefined"&&CKS.link)||[]);
 /* 렌더 최적화(2.14.1): 개념마다 정규화 문자열·낱말·2글자 조각을 한 번만 계산하고, 짝 결과도 기억 (판정 결과는 예전과 같음) */
 var CGLINKN=CGLINK.map(function(p){return [p[0].replace(/\s/g,""),p[1].replace(/\s/g,"")];}),CGLKID=0,CGLKM={};
 function cgLk(t){if(t._lk)return t._lk;return t._lk={id:++CGLKID,A:cgBase(t.a).replace(/\s/g,""),q:String(t.q).replace(/\s/g,""),q0:String(t.q),w:cgWords(t.a),bg:null,bn:0};}
@@ -494,9 +641,14 @@ function flowSheet(){var vs=course().units.filter(function(u){return OVF[u.id];}
 function flowById(id){var r=null;if(typeof OVF==="undefined")return r;Object.keys(OVF).forEach(function(v){OVF[v].forEach(function(f){if(f.id===id)r=f;});});return r;}
 function flName(f){return (S.flowNm||{})[f.id]||f.nm[0];}
 /* 흐름 이름 문제를 화면에 낼 때 만듦(내가 고른 이름 넣기) */
+function perRng(p,v){p=String(p);var ys=(p.match(/[0-9]{4}/g)||[]).map(Number),end=v==="v1"?1945:v==="v2"?1953:2030;if(!ys.length)return null;var a=ys[0],b=ys.length>1?ys[ys.length-1]:ys[0];
+ if(/^[0-9]{4}년대/.test(p)&&ys.length===1){b=a+9;if(/전반/.test(p))b=a+5;if(/후반/.test(p))a+=5;}if(/이후/.test(p))b=end;return [a,b];}
+function perOv(p,q,v){var A=perRng(p,v),B=perRng(q,v);if(!A||!B)return 0;return Math.max(0,Math.min(A[1],B[1])-Math.max(A[0],B[0])+1);}
 function flInst(x){var f=flowById(x.flw),v=x.u,F=OVF[v]||[];if(x.flq==="no"){var nm=F.map(flName);return Object.assign({},x,{q:"네가 붙인 흐름 이름을 시간 순서대로 놓아 봐",it:nm,oh:"먼저 온 흐름부터 탭!",e:F.map(function(g){return "["+g.per+"] "+flName(g)+" = "+g.s;}).join("\n"),_i:1});}
  if(!f)return Object.assign({},x,{_i:1});var oth=shuf(F.filter(function(g){return g!==f;})).slice(0,3);
  if(x.flq==="nd"){var o=shuf([f].concat(oth));return Object.assign({},x,{q:"네가 '"+flName(f)+"'(이)라고 이름 붙인 흐름은?",o:o.map(function(g){return g.s;}),a:o.indexOf(f),e:"["+f.per+"] "+flName(f)+"\n= "+f.d,_i:1});}
+ /* 2.16.0: 시기가 2년 넘게 겹치는 흐름(1930년대 이후 ⊃ 1940년대 전반)은 시기 보기로 안 씀 → 정답이 둘로 읽히지 않게 */
+ var oth2=F.filter(function(g){return g!==f&&perOv(g.per,f.per,v)<2;});oth=shuf(oth2).slice(0,3);
  var o2=shuf([f].concat(oth));return Object.assign({},x,{q:"네가 붙인 '"+flName(f)+"' 흐름은 언제일까?",o:o2.map(function(g){return g.per;}),a:o2.indexOf(f),e:"["+f.per+"] "+flName(f)+" = "+f.s,_i:1});}
 /* 파트 레슨 연계: '이 개념은 네가 붙인 흐름 중 어디?' (그 섹션 흐름에 이름을 2개 이상 붙였을 때) */
 function flLink(uid){if(typeof FLOWU==="undefined"||!FLOWU[uid]||UNIT_OF[uid]!=="hk")return null;var f=FLOWU[uid],F=OVF[f.v],nm=S.flowNm||{};if(F.filter(function(g){return nm[g.id];}).length<2)return null;
@@ -606,7 +758,7 @@ function cgPath(uid){if(CGP[uid])return CGP[uid];var uo=unitOf(uid);if(uo&&uo.is
   var mg=[];g.forEach(function(t){if(!mg.some(function(z){return cgLinked(t,z);}))mg.push(t);});
   if(mg.length>=3&&mg.every(function(t){return String(t.q).length<=34;}))seq.push({u:uid,t:"match",cg:1,q:"이름과 설명을 짝지어 봐",pairs:mg.slice(0,5).map(function(t){return [t.a,t.q];}),e:mg.slice(0,5).map(function(t){return "· "+t.a+": "+t.q+(t.e?" ("+t.e+")":"");}).join("\n"),lv:1,ck:g.map(function(t){return t.a;}),id:id("mt",g[0])});
   else{var o4=others(last,g);if(o4.length)seq.push({u:uid,t:"mcq",cg:1,q:"'"+last.a+"'에 해당하는 설명은?",o:[last.q].concat(o4.slice(0,2).map(function(z){return z.q;})),a:0,e:ex(last,o4.slice(0,2)),ck:[last.a],id:id("rv",last)});}
-  seq.forEach(function(x){if(x.ck)return;if(x.nw)x.ck=[x.nw];});seq=spreadSeq(seq,seq.length>9);
+  seq.forEach(function(x){if(x.ck)return;if(x.nw)x.ck=[x.nw];});if(typeof gCgFix==="function")seq=gCgFix(seq,uid);seq=spreadSeq(seq,seq.length>9);
   /* 한국사: 새 개념 문제 바로 뒤에 '개념 자세히' 카드, 그 개념과 이어지는 "그래서 어떻게 됐을까?" 문제는 카드 뒤에 (인과로 기억) */
   if(HK){var cau=CAUG[gi]||[];var s2=[];function cTxt(x){return [x.q,x.e,x.a,(x.o||[]).join(" ")].join(" ");}seq.forEach(function(x){if(!x.lrn)s2.push(x);if(x.nw&&/\|in\|/.test(x.id)){var t=g.filter(function(z){return z.a===x.nw;})[0];if(t){var ti=TI[t.a],cd=cgCard(uid,t,id("dt",t),function(f){return !laterIn(f,ti);});/* 2.14.2.t10: 첫 문제를 못 만들어 읽기 카드(lrn)가 빠진 개념은 카드가 처음 만나는 자리 → '방금 배운' 대신 '새 개념' */if(x.lrn)cd.lh="✨ 새 "+(KW[cardKind(t)]||"개념")+" · 먼저 읽어 보기";s2.push(cd);cau.filter(function(c){return c._t===t&&!laterIn(cTxt(c.x),ti);}).forEach(function(c){s2.push(Object.assign({},c.x,{cg:1,lk:CAUR.test(c.x.q)?cgBase(t.a):0,id:"cg|"+uid+"|ca|"+c.x.id}));});}}});
    var lastI=TI[g[g.length-1].a];cau.filter(function(c){return !c._t&&!laterIn(cTxt(c.x),lastI);}).forEach(function(c){s2.push(Object.assign({},c.x,{cg:1,lk:CAUR.test(c.x.q)?1:0,id:"cg|"+uid+"|ca|"+c.x.id}));});seq=s2;}
@@ -747,7 +899,8 @@ function tyEv(us){if(typeof EV==="undefined")return 0;var m={};EV.forEach(functi
 function tyPool(id){var p=String(id).split(":"),ty=TYPES.filter(function(t){return t[0]===p[1];})[0],us=(p[2]||"").split(",").filter(Boolean),sk=skipIds();if(!ty||!us.length)return [];
  var base=BANK.filter(function(x){return UNIT_OF[x.u]===S.course&&us.indexOf(x.u)>=0&&!isIntro(x.u)&&!x.flq&&!x.gen&&!sk[x.id]&&ty[4](x);});
  if(ty[0]==="ord"&&tyEv(us)>=4){var g=[];for(var k=0;k<10;k++)g.push({u:us[0],t:"order",gen:k%3===2?"tl":"ord",lv:1,n:k%2?5:4,span:us,q:"📅 연도 순서",it:[],ev:[],e:"",id:"ty|ord|"+k});return g;}
- return base;}
+ /* 2.16.0: 유형별 연습은 고른 유형 그대로(반복 출제 변형이 단답형→고르기처럼 유형을 바꾸지 않게) */
+ return base.map(function(x){return Object.assign({},x,{_kt:1});});}
 function typeSheet(){var us=tyUnits(),sel={};us.forEach(function(u){if(inRange(u.id))sel[u.id]=1;});if(!Object.keys(sel).length)us.forEach(function(u){sel[u.id]=1;});
  var sh=hubSheet("🎯 유형별 연습",'<div class="small" style="margin:0 2px 8px">범위를 고르고 유형을 누르면 10문제! 하트는 안 깎여.</div><div class="tyrange" id="tyr"></div><div class="hgrp">유형</div><div id="tyl"></div>');
  var gs=[],gm={};us.forEach(function(u){var g=tyGroup(u);if(!gm[g[0]]){gm[g[0]]={k:g[0],n:g[1],us:[]};gs.push(gm[g[0]]);}gm[g[0]].us.push(u);});
@@ -952,7 +1105,8 @@ function checkUpdate(manual){
  }).catch(function(e){if(manual)toast(e.message);});
 }
 /* 앱을 백그라운드에서 다시 열 때도 업데이트 확인 (30분에 한 번) */
-document.addEventListener("visibilitychange",function(){if(!online())return;if(document.visibilityState==="hidden"){if(PULLED){clearTimeout(syncT);rpc("save_progress",{p_token:S.acc.token,p_data:snapshot()}).catch(function(){});}}else pullCloud(false);});
+/* 2.16.0: 오래 백그라운드에 있던 기기는 서버에서 먼저 받아 합친 뒤에만 올림(예전 상태로 서버를 덮어쓰지 않게). 숨길 때 올리는 것도 이번에 받은 뒤일 때만 */
+var HIDT=0;document.addEventListener("visibilitychange",function(){if(!online())return;if(document.visibilityState==="hidden"){HIDT=Date.now();if(PULLED&&loggedIn()){clearTimeout(syncT);saveUp();}}else{if(HIDT&&Date.now()-HIDT>60000){PULLED=false;clearTimeout(syncT);pullCloud(true);}else pullCloud(false);}});
 var UPCHK=Date.now();document.addEventListener("visibilitychange",function(){if(document.visibilityState!=="visible")return;setTimeout(function(){checkUpdate(false);emailNag();},900);if(Date.now()-UPCHK<30*60000)return;UPCHK=Date.now();setTimeout(function(){checkNotice();claimGrants();},800);});
 /* ---- 무한 하트 ---- */
 function infOn(){return !!(S.infUntil&&Date.now()<S.infUntil);}
@@ -1026,7 +1180,9 @@ function pickCourse(){var mc=mainCourse(),h='<div class="sheet"><div class="sh-i
  sh.querySelector("#cx").onclick=function(){sh.remove();};sh.onclick=function(e){if(e.target===sh)sh.remove();};}
 /* ---- 리그 & 친구 ---- */
 var LTAB="friends";
-function friendsLoad(){return rpc("friend_list",{p_token:S.acc.token,p_week:weekKey()});}
+/* 2.16.0 희성: 친구 랭킹도 리더보드처럼 배너·링·레벨 — friend_list엔 꾸미기(cos)가 없어서 league_all(cos 포함)로 채움(서버 변경 없음, 친구가 리그 100위 밖이면 그 친구만 꾸미기 없이). 나는 내 기기 값 */
+function friendsLoad(){var wk=weekKey();return Promise.all([rpc("friend_list",{p_token:S.acc.token,p_week:wk}),rpc("league_all",{p_week:wk}).catch(function(){return [];})]).then(function(r){var rows=r[0]||[],cm={};(r[1]||[]).forEach(function(z){if(z&&z.cos)cm[z.player_id]=z.cos;});
+ rows.forEach(function(x){if(x.cos)return;if(x.status==="me"){var mc=(S.badges||{})._cos;if(mc)x.cos=mc;else if(cm[x.player_id])x.cos=cm[x.player_id];}else if(x.status==="friend"&&cm[x.player_id])x.cos=cm[x.player_id];});return rows;});}
 var SOC="league";
 function socBind(el){el.querySelectorAll("[data-soc]").forEach(function(b){b.onclick=function(){SOC=b.getAttribute("data-soc");TAB=SOC;(SOC==="league"?league:friendsTab)();};});}
 /* 2.14.2.t9 다음 월요일 0시(기기 시간, weekKey와 같은 기준)까지 남은 시간 */
@@ -1036,7 +1192,7 @@ function league(){TAB="league";SOC="league";weekRoll();clearInterval(LGTM);LGTM=
  var h=topbar()+'<div class="home">'+'<div class="seg socseg"><button data-soc="league" class="'+(TAB==="league"?"on":"")+'">🏆 리그</button><button data-soc="friends" class="'+(TAB==="friends"?"on":"")+'">👥 친구</button></div>'+finny(pick(FIN.league),'cheer')+'<div class="lgchips" id="lgc"></div><div class="lghead"><span id="lgt">🏆 전체 리그</span><span class="small">주간 XP · <b id="lgleft">'+lgLeft()+'</b></span></div><div id="lb"></div></div>';
  var el=mount(h),lb=el.querySelector("#lb");socBind(el);
  if(!hasServer()||!loggedIn()){lb.innerHTML=needLogin("로그인하면 전체 리그에서 주간 XP로 경쟁할 수 있어.");el.querySelector("#gl").onclick=function(){authScreen("login");};return;}
- lgChips(el,lb);}
+ socWait(lb);lgChips(el,lb);}
 var LGSEL="all";
 function lgChips(el,lb){var box=el.querySelector("#lgc");function draw(gs){var ok=gs!==null;gs=gs||[];if(LGSEL!=="all"&&!gs.some(function(g){return String(g.id)===String(LGSEL);}))LGSEL="all";
   box.innerHTML='<button class="lgch'+(LGSEL==="all"?" on":"")+'" data-g="all">🏆 전체</button>'+gs.map(function(g){return '<button class="lgch'+(String(LGSEL)===String(g.id)?" on":"")+'" data-g="'+g.id+'">👥 '+esc(g.name)+'</button>';}).join("")+(gs.length<3?'<button class="lgch add" data-g="+">＋ 그룹</button>':'');
@@ -1044,7 +1200,7 @@ function lgChips(el,lb){var box=el.querySelector("#lgc");function draw(gs){var o
  function show(gs){var g=(gs||[]).filter(function(z){return String(z.id)===String(LGSEL);})[0];el.querySelector("#lgt").textContent=g?"👥 "+g.name:"🏆 전체 리그";if(g)groupView(lb,g);else leagueView(lb);}
  draw(S.grps||[]);show(S.grps||[]);
  rpc("my_groups",{p_token:S.acc.token}).then(function(r){S.grps=r||[];save();draw(S.grps);if(LGSEL!=="all")show(S.grps);}).catch(function(){S.grps=[];draw(null);});}
-function groupView(lb,g){lb.innerHTML='<div class="small" style="text-align:center;padding:20px">순위 불러오는 중…</div>';
+function groupView(lb,g){lb.innerHTML='<div class="small" style="text-align:center;padding:20px">순위 불러오는 중…</div>';socWait(lb);
  pushXP().catch(function(){}).then(function(){return rpc("group_board",{p_token:S.acc.token,p_id:g.id,p_week:weekKey()});}).then(function(rows){rows=rows||[];var hh="",mi=-1;var pn=podN(rows);rows.forEach(function(r,i){var me=r.player_id===S.acc.id;if(me)mi=i;if(i>=pn)hh+=rowHTML(r,i,me);});
   lb.innerHTML='<div class="grpbar"><span>초대 코드 <b>'+esc(g.code)+'</b> · '+rows.length+'/50명</span><button class="mini-btn ok" id="ginv">친구 초대</button><button class="mini-btn" id="gcp">코드 공유</button><button class="mini-btn" id="glv">나가기</button></div>'+(mi>=0?myRank('그룹 순위',rows,mi,' / '+rows.length+'명'):'')+podium(rows,mi)+'<div class="lgrows">'+hh+'</div>';
   lb.querySelectorAll("[data-pid]").forEach(function(r){r.onclick=function(){profileSheet(r.getAttribute("data-pid"));};});
@@ -1089,9 +1245,9 @@ function goMyRow(){var e=document.getElementById('myrow');if(!e)return;e.scrollI
 function podN(rows){return rows.length>=2?Math.min(3,rows.length):0;}
 function podium(rows,mi){var n=podN(rows);if(!n)return '';var ord=n===3?[1,0,2]:[1,0];return '<div class="podium">'+ord.map(function(i){var r=rows[i],me=i===mi,bnu=r.cos&&bnImg(r.cos.bn);return '<div'+(me?' id="myrow"':'')+' class="pd p'+(i+1)+(me?' me':'')+'"'+(r.player_id?' data-pid="'+r.player_id+'"':'')+'><div class="pdtop'+(bnu?' hasbn':'')+'"'+(bnu?' style="background-image:url('+bnu+')'+bnUidSty(r.cos.bn)+'"':'')+'><span class="pdmed">'+["🥇","🥈","🥉"][i]+'</span><span class="pdav">'+frameAv(r.avatar,r.name,i===0?"pdx pd1":"pdx",r.cos||{})+lvChip(r.cos)+'</span><div class="pdnm">'+esc(r.name)+(me?' (나)':'')+'</div><div class="pdxp">'+r.xp+' XP</div></div><div class="pdbase">'+(i+1)+'</div></div>';}).join('')+'</div>';}
 function rowHTML(r,i,me,extra){var medal=i===0?"🥇":i===1?"🥈":i===2?"🥉":(i+1);
- var bnu=r.cos&&bnImg(r.cos.bn);return '<div'+(me?' id="myrow"':'')+' class="row'+(me?" me":"")+(bnu?" hasbn":"")+'"'+(bnu?' style="background-image:url('+bnu+')'+bnUidSty(r.cos.bn)+'"':'')+(r.player_id&&r.status!=="incoming"&&r.status!=="outgoing"?' data-pid="'+r.player_id+'"':'')+'><span class="rk">'+medal+'</span>'+'<span class="rav">'+frameAv(r.avatar,r.name,"",r.cos||{})+lvChip(r.cos)+'</span><span class="nm">'+esc(r.name)+(me?" (나)":"")+'<span class="uid">@'+esc(r.username||"")+(r.cos&&titleName(r.cos.t)?' · '+esc(titleName(r.cos.t)):'')+'</span></span><span class="xpv">'+r.xp+' XP</span>'+(extra||"")+'</div>';}
+ var bnu=r.cos&&bnImg(r.cos.bn);return '<div'+(me?' id="myrow"':'')+' class="row'+(me?" me":"")+(bnu?" hasbn":"")+'"'+(bnu?' style="--bni:url('+bnu+')'+bnUidSty(r.cos.bn)+'"':'')+(r.player_id&&r.status!=="incoming"&&r.status!=="outgoing"?' data-pid="'+r.player_id+'"':'')+'>'+(bnu?'<i class="rbn"></i>':'')+'<span class="rk">'+medal+'</span>'+'<span class="rav">'+frameAv(r.avatar,r.name,"",r.cos||{})+lvChip(r.cos)+'</span><span class="nm">'+esc(r.name)+(me?" (나)":"")+'<span class="uid">@'+esc(r.username||"")+(r.cos&&titleName(r.cos.t)?' · '+esc(titleName(r.cos.t)):'')+'</span></span><span class="xpv">'+r.xp+' XP</span>'+(extra||"")+'</div>';}
 function friendsView(lb){
- lb.innerHTML='<div class="small" style="text-align:center;padding:20px">불러오는 중…</div>';
+ lb.innerHTML='<div class="small" style="text-align:center;padding:20px">불러오는 중…</div>';socWait(lb);
  pushXP().catch(function(){}).then(friendsLoad).then(function(rows){rows=rows||[];
   var inc=rows.filter(function(r){return r.status==="incoming";}),out=rows.filter(function(r){return r.status==="outgoing";});
   var rank=rows.filter(function(r){return r.status==="me"||r.status==="friend";}).sort(function(a,b){return b.xp-a.xp;});
@@ -1114,10 +1270,17 @@ function friendsView(lb){
   lb.querySelectorAll("[data-rej]").forEach(function(b){b.onclick=function(){rpc("friend_respond",{p_token:S.acc.token,p_from:b.getAttribute("data-rej"),p_accept:false}).then(function(){friendsView(lb);}).catch(function(e){toast(e.message);});};});
   lb.querySelectorAll("[data-del]").forEach(function(b){b.onclick=function(){var n=b.getAttribute("data-n");
    if(n&&!b.getAttribute("data-c")){b.setAttribute("data-c","1");b.textContent="삭제?";toast(n+" 친구를 끊으려면 한 번 더 눌러");setTimeout(function(){b.removeAttribute("data-c");b.textContent="✕";},2500);return;}
-   rpc("friend_remove",{p_token:S.acc.token,p_other:b.getAttribute("data-del")}).then(function(){friendsView(lb);}).catch(function(e){toast(e.message);});};});
+   var oid=b.getAttribute("data-del");rpc("friend_remove",{p_token:S.acc.token,p_other:oid}).then(function(){return rpc("fs_respond",{p_token:S.acc.token,p_other:oid,p_accept:false}).catch(function(){});}).then(function(){friendsView(lb);}).catch(function(e){toast(e.message);});};});
  }).catch(function(e){lb.innerHTML='<div class="goal"><b>서버 연결 실패</b><div class="small" style="margin-top:6px">'+esc(e.message)+'</div></div>';});}
+/* 2.15.1 소셜(리그·친구·그룹) 순위 불러오는 동안 처음 로딩 화면처럼 피니+팁(희성). 0.2초 넘게 걸릴 때만, 목록이 그려지거나 화면을 떠나면 닫힘, 최대 12초 */
+var SOCW=null;function socWait(lb){if(!lb)return;if(SOCW&&SOCW.lb===lb)return;if(SOCW)SOCW.fin();var w={lb:lb,ov:null,t0:Date.now()};SOCW=w;
+ function loading(){if(!document.body.contains(lb))return false;var c=lb.children;return c.length===0||(c.length===1&&/불러오는 중/.test(c[0].textContent||""));}
+ w.fin=function(){if(w.dead)return;w.dead=1;clearInterval(w.iv);clearTimeout(w.tm);if(SOCW===w)SOCW=null;if(w.ov){var o=w.ov;o.classList.add("out");setTimeout(function(){if(o.parentNode)o.remove();},380);}};
+ w.tm=setTimeout(function(){if(w.dead||!loading())return;var T=window.SPTIPS||[],tp=T.length?T[Math.floor(Math.random()*T.length)]:["리그에선 이번 주 XP로 순위를 겨뤄",""];
+  w.ov=$('<div id="socld"><img class="spf" src="img/finny_read.png" alt=""><div class="spl">'+(TAB==="friends"?"친구 목록":"순위")+' 불러오는 중</div><div class="spbar"><i></i></div><div class="sptip"><b>💡 알고 있었어?</b><span>'+esc(tp[0])+'</span>'+(tp[1]?'<br><small class="sppath">📌 '+esc(tp[1])+'</small>':'')+'</div></div>');document.body.appendChild(w.ov);},200);
+ w.iv=setInterval(function(){if(!loading()||Date.now()-w.t0>12000)w.fin();},120);}
 function leagueView(lb){
- lb.innerHTML='<div class="small" style="text-align:center;padding:20px">순위 불러오는 중…</div>';
+ lb.innerHTML='<div class="small" style="text-align:center;padding:20px">순위 불러오는 중…</div>';socWait(lb);
  pushXP().catch(function(){}).then(function(){return rpc("league_all",{p_week:weekKey()});}).then(function(rows){rows=rows||[];var hh="",mi=-1;
   /* 상위 15명만 보여 주고, 내가 15위 밖이면 맨 아래에 내 줄만(2.14.2.t4) */
   var pn=podN(rows);rows.forEach(function(r,i){var me=r.player_id===S.acc.id;if(me)mi=i;if(i>=pn&&i<15)hh+=rowHTML(r,i,me);});
@@ -1172,7 +1335,7 @@ function rsmAsk(key,i){if(window._rsmSkip){window._rsmSkip=0;return false;}var r
  document.body.appendChild(sh);sh.onclick=function(e){if(e.target===sh)sh.remove();};
  sh.querySelector("#rsy").onclick=function(){sh.remove();L=r.L;L.state=null;L.combo=S.combo||0;render();};
  sh.querySelector("#rsn").onclick=function(){sh.remove();rsmClear();window._rsmSkip=1;startNode(key,i);};return true;}
-function render(){if(L)L.exOv=null;rsmSave();var DU=!!(L&&L.exam&&L.exam.duel);if(DU)L.qT=Date.now();if(!DU&&cxDropCur())return;var x=L.q[L.i];if(x&&x.gen){var g0=x;x=L.q[L.i]=genYearQ(g0,L.exam?L.exam.units:(g0.span||null));for(var gt=0;gt<6&&cxCheck(x)===2;gt++)x=L.q[L.i]=genYearQ(g0,L.exam?L.exam.units:(g0.span||null));}else if(x&&!x._i){x=L.q[L.i]=instQ(x);}if(!DU&&x&&cxCheck(x)===1)x=L.q[L.i]=Object.assign(cxTrim(x),{_i:1});L.state="ask";L.sel=null;
+function render(){if(L)L.exOv=null;rsmSave();var DU=!!(L&&L.exam&&L.exam.duel);if(DU)L.qT=Date.now();if(!DU&&cxDropCur())return;var x=L.q[L.i];if(x&&x.gen){var g0=x;x=L.q[L.i]=genYearQ(g0,L.exam?L.exam.units:(g0.span||null));for(var gt=0;gt<6&&cxCheck(x)===2;gt++)x=L.q[L.i]=genYearQ(g0,L.exam?L.exam.units:(g0.span||null));}else if(x&&!x._i){/* 2.15.1 같은 레슨 안에서 다시 나올 때(틀린 문제) 같은 형태로: 처음 낸 모습을 고정 */var x0=x;x=instQ(x);if(x===x0)x=Object.assign({},x0);/* 2.16.0: 변형이 범위 밖 개념 때문에 통째로 빠져야 하면(원래 문제는 손보면 되는데) 원래 문제를 손봐서 냄 */if(!DU&&x!==x0&&cxCheck(x)===2&&cxCheck(x0)===1)x=Object.assign(cxTrim(x0),{_i:1});x._i=1;L.q[L.i]=x;}if(!DU&&x&&cxCheck(x)===1)x=L.q[L.i]=Object.assign(cxTrim(x),{_i:1});L.state="ask";L.sel=null;
  var pct=Math.round(L.done/L.total*100);
  var cgB=L.key&&/^c:/.test(L.key)&&L.i>0&&!L.exam;var h='<div class="lesson"><div class="lhead"><button class="x" id="qx">✕</button>'+(cgB?'<button class="x qback" id="qback" aria-label="앞에서 본 것 다시 보기">◀</button>':'')+'<div class="prog"><i style="width:'+pct+'%"></i></div>'+(L.exam?'':'<button class="hintb" id="hint">💡'+(S.hintN>0?'×'+S.hintN:'30')+'</button>')+'<span class="hearts">'+(L.exam?'⏱ <b id="tmr">'+fmtT(L.exam.end-Date.now())+'</b>':L.jump?jumpLives():L.practice||infOn()?icon("infinity","ti"):icon("heart","ti")+S.hearts)+'</span></div><div class="qa" id="qa"></div>'+(L.exam||L.jump?'':'<button class="oorlink" id="cxb">시험 범위가 아닌 개념이야</button>')+'<div class="foot" id="ft"><div class="in"><button class="btn" id="chk" disabled>확인</button></div></div></div>';
  app.innerHTML="";app.appendChild($(h));
@@ -1229,8 +1392,8 @@ function render(){if(L)L.exOv=null;rsmSave();var DU=!!(L&&L.exam&&L.exam.duel);i
   var tl=$('<div class="tline"></div>');for(var g=0;g<=x.ev.length;g++){(function(g){var b=$('<button class="tgap">＋ 여기</button>');b.onclick=function(){if(L.state!=="ask")return;tl.querySelectorAll(".tgap").forEach(function(z){z.classList.remove("sel");z.textContent="＋ 여기";});b.classList.add("sel");b.textContent=x.tg;L.sel=g;chk.disabled=false;};tl.appendChild(b);})(g);if(g<x.ev.length)tl.appendChild($('<div class="tev">'+esc(x.ev[g])+'</div>'));}
   qa.appendChild(tl);qa.appendChild($('<div class="hint">위가 먼저, 아래가 나중이야</div>'));}
  else if(x.t==="bogi"){if(x.p)qa.appendChild($('<div class="srcbox">'+esc(x.p)+'</div>'));if(x.map)qa.appendChild($('<div class="kmw">'+kmapSVG(x.map)+'</div>'));if(x.tb)qa.appendChild($(tbHTML(x.tb)));
-  qa.appendChild($('<div class="qt">'+esc(x.q)+(/골라/.test(x.q)?'':' <span class="small">· 옳은 것을 모두 골라</span>')+'</div>'));L.bsel={};
-  var bx=$('<div class="bogi"></div>');x.st.forEach(function(t,k){var b=$('<button class="bgi"><b>'+BG[k]+'.</b> '+esc(t)+'</button>');b.onclick=function(){if(L.state!=="ask")return;if(L.bsel[k])delete L.bsel[k];else L.bsel[k]=1;b.classList.toggle("sel",!!L.bsel[k]);chk.disabled=!Object.keys(L.bsel).length;};bx.appendChild(b);});qa.appendChild(bx);}
+  qa.appendChild($('<div class="qt">'+esc(x.q)+(/골라/.test(x.q)?'':' <span class="small">· 옳은 것을 모두 골라</span>')+'</div>'));L.bsel={};L.bnone=0;
+  var bx=$('<div class="bogi"></div>');x.st.forEach(function(t,k){var b=$('<button class="bgi"><b>'+BG[k]+'.</b> '+esc(t)+'</button>');b.onclick=function(){if(L.state!=="ask")return;if(L.bsel[k])delete L.bsel[k];else L.bsel[k]=1;b.classList.toggle("sel",!!L.bsel[k]);L.bnone=0;var bn0=document.querySelector(".bgi.bnone");if(bn0)bn0.classList.remove("sel");chk.disabled=!Object.keys(L.bsel).length;};bx.appendChild(b);});var bn=$('<button class="bgi bnone">옳은 것 없음</button>');bn.onclick=function(){if(L.state!=="ask")return;L.bnone=!L.bnone;L.bsel={};document.querySelectorAll(".bgi").forEach(function(e){e.classList.remove("sel");});bn.classList.toggle("sel",!!L.bnone);chk.disabled=!L.bnone;};bx.appendChild(bn);qa.appendChild(bx);}
  else if(x.t==="calc"){if(x.p)qa.appendChild($('<div class="srcbox">'+esc(x.p)+'</div>'));if(x.tb)qa.appendChild($(tbHTML(x.tb)));qa.appendChild($('<div class="qt">'+esc(x.q)+'</div>'));
   var row=$('<div class="calcrow"></div>');var inp=$('<input class="inp" inputmode="'+(x.a<0?"text":"decimal")+'" placeholder="'+(x.a<0?"숫자 입력 (음수면 − 붙이기)":"숫자만 입력")+'" autocomplete="off">');row.appendChild(inp);if(x.un)row.appendChild($('<span class="cun">'+esc(x.un)+'</span>'));qa.appendChild(row);
   qa.appendChild($('<div class="hint">쉼표는 넣어도 되고 안 넣어도 돼</div>'));inp.addEventListener("input",function(){chk.disabled=!inp.value.trim();});
@@ -1266,8 +1429,8 @@ function check(){if(L.state!=="ask")return;var x=L.q[L.i],ok=false,ans="";
   else{ans=esc(x.tk[x.w])+" → <b>"+esc(x.fix)+"</b>"+(x.alt||[]).map(function(a){return "<br>또는 "+esc(x.tk[a[0]])+" → <b>"+esc(a[1])+"</b>";}).join("");
    if((x.alt||[]).length)L.exOv={x:x,t:"옳은 문장: "+fixd(x.w,x.fix)+(x.alt||[]).map(function(a){return "\n또는 '"+x.tk[a[0]]+"' → '"+a[1]+"'로 고쳐도 맞아: "+fixd(a[0],a[1]);}).join("")+(x.e0?"\n\n"+x.e0:"")};}}
  else if(x.t==="tl"){if(L.sel===null)return;ok=L.sel===x.pos;var ev=x.ev.slice();ev.splice(x.pos,0,"<b>"+esc(x.tg)+"</b>");ans=ev.map(function(e,k){return (k+1)+". "+(e.indexOf("<b>")===0?e:esc(e));}).join("<br>");}
- else if(x.t==="bogi"){var ks=Object.keys(L.bsel).map(Number).sort();if(!ks.length)return;ok=ks.join()===x.a.slice().sort().join();
-  document.querySelectorAll(".bgi").forEach(function(b,k){var c=x.a.indexOf(k)>=0;b.classList.add(c?"ok":(L.bsel[k]?"ng":"no"));});ans=x.a.slice().sort().map(function(k){return BG[k];}).join(", ");}
+ else if(x.t==="bogi"){var ks=Object.keys(L.bsel).map(Number).sort();if(!ks.length&&!L.bnone)return;ok=L.bnone?!x.a.length:ks.join()===x.a.slice().sort().join();
+  document.querySelectorAll(".bgi:not(.bnone)").forEach(function(b,k){var c=x.a.indexOf(k)>=0;b.classList.add(c?"ok":(L.bsel[k]?"ng":"no"));});var bnb=document.querySelector(".bgi.bnone");if(bnb)bnb.classList.add(!x.a.length?"ok":(L.bnone?"ng":"no"));ans=x.a.length?x.a.slice().sort().map(function(k){return BG[k];}).join(", "):"옳은 것 없음";}
  else if(x.t==="calc"){var v=parseNum(L.inp.value);ok=!isNaN(v)&&Math.abs(v-x.a)<=(x.tol||1e-9);ans=fmtNum(x.a)+(x.un||"");L.inp.blur();}
  else if(x.t==="learn"){nextLearn();return;}
  else if(x.t==="build"){if(!L.bp.length)return;ok=L.bp.map(function(k){return L.btk[k];}).join("|")===x.a.join("|")||(x.alt||[]).some(function(a){return L.bp.map(function(k){return L.btk[k];}).join("|")===a.join("|");});ans=x.a.join(" ");document.querySelectorAll(".bline .chip").forEach(function(c){c.classList.add(ok?"ok":"ng");});}
@@ -1282,8 +1445,8 @@ function check(){if(L.state!=="ask")return;var x=L.q[L.i],ok=false,ans="";
  if(L.exam){examAnswer(x,ok,ans,x.t==="order"||x.t==="match"||x.t==="spot"||x.t==="tl"||x.t==="sort"||x.t==="drag");return;}
  L.state="fb";L.undo=null;if(UNIT_OF[x.u]==="hk"&&!L.exam)setTimeout(function(){hkGlossify(document.querySelector(".qa"),x,true);},0);var r=rec(x.id);r.seen++;CVV++;
  if(ok){play("correct");L.combo++;comboTag();if(!L.exam){S.combo=L.combo;if(L.combo>(st().bestCombo||0))st().bestCombo=L.combo;comboPop(L.combo);}evt("correct");if(["type","spot","tl","bogi","calc","sort","drag","build"].indexOf(x.t)>=0||x.src)evt("newtype");if(!L.retry[x.id]){L.xp+=2;r.b=Math.min(5,r.b+1);if(r.w>0){r.fx=(r.fx||0)+1;if(r.fx===2)evAdd("fix");};}else{r.b=Math.max(r.b,1);}r.due=dayNum(today())+IV[r.b];L.done++;}
- else{L.undo={x:x,w:r.w,b:r.b,fx:r.fx,due:r.due,h:S.hearts,hts:S.hts,cb:L.combo,scb:S.combo,pushed:!L.jump&&!L.retry[x.id],jp:!!L.jump};play("wrong");L.combo=0;comboTag();if(!L.exam)S.combo=0;r.w++;r.b=0;r.fx=0;r.due=dayNum(today());if(!L.practice&&!infOn()){if(S.hearts===5)S.hts=Date.now();S.hearts=Math.max(0,S.hearts-1);}
-  if(L.jump){L.jump.lives--;L.done++;}else if(!L.retry[x.id]){L.retry[x.id]=1;L.q.push(x);}else{L.done++;}}
+ else{L.undo={x:x,w:r.w,b:r.b,fx:r.fx,due:r.due,h:S.hearts,hts:S.hts,cb:L.combo,scb:S.combo,pushed:!L.jump&&(!L.exam||!L.retry[x.id]),prv:L.retry[x.id],jp:!!L.jump};play("wrong");L.combo=0;comboTag();if(!L.exam)S.combo=0;r.w++;r.b=0;r.fx=0;r.due=dayNum(today());if(!L.practice&&!infOn()){if(S.hearts===5)S.hts=Date.now();S.hearts=Math.max(0,S.hearts-1);}
+  if(L.jump){L.jump.lives--;L.done++;}else if(L.exam){if(!L.retry[x.id]){L.retry[x.id]=1;L.q.push(x);}else{L.done++;}}else{/* 2.15.1 맞힐 때까지 계속 뒤로(희성) */L.retry[x.id]=(L.retry[x.id]||0)+1;L.q.push(x);}}
  save();
  var ft=document.getElementById("ft");ft.className="foot "+(ok?"okf":"ngf");
  var multi=x.t==="order"||x.t==="match"||x.t==="spot"||x.t==="tl"||x.t==="sort"||x.t==="drag";var msg=ok?'<div class="fb ok">'+(x.pick?'이름 붙였어!':x.t==="learn"?'알겠어!':'정답! 🔥')+'</div>':'<div class="fb ng">'+(x.t==="match"?"오답! 짝을 "+L.mm+"번 틀렸어":"오답! 정답: "+(multi?"":esc(ans)))+'</div>'+(multi?'<div class="fe">'+ans+'</div>':'');
@@ -1362,7 +1525,7 @@ function loginPrompt(){if(L||loggedIn()||document.querySelector(".sheet")||docum
 /* 2.12.1.t8 신고한 문제: 이번 레슨에서 넘어가고 오답으로 치지 않음(하트·오답 기록·다시 풀기 되돌림). 같은 버전 동안은 복습·실전 풀에서도 뺌(업데이트로 고쳐지면 다시 나옴) */
 function repSkip(x){S.repd=S.repd||{};S.repd[x.id]=APP_VER;SKIDC=null;var u=L&&L.undo;
  if(u&&u.x===x&&L.q[L.i]===x){var r=rec(x.id);r.w=u.w;r.b=u.b;r.fx=u.fx;r.due=u.due;if(!u.jp){S.hearts=u.h;S.hts=u.hts;}L.combo=u.cb;S.combo=u.scb;comboTag();
-  if(u.pushed){var k=L.q.lastIndexOf(x);if(k>L.i)L.q.splice(k,1);delete L.retry[x.id];L.done++;}else if(u.jp&&L.jump)L.jump.lives++;
+  if(u.pushed){var k=L.q.lastIndexOf(x);if(k>L.i)L.q.splice(k,1);if(u.prv)L.retry[x.id]=u.prv;else delete L.retry[x.id];L.done++;}else if(u.jp&&L.jump)L.jump.lives++;
   L.undo=null;L.repd=1;save();var hs=document.querySelector(".hearts");if(hs&&L.jump)hs.innerHTML=jumpLives();else if(hs&&!L.practice)hs.innerHTML=(infOn()?icon("infinity","ti"):icon("heart","ti")+heartLabel());
   var pg=document.querySelector(".prog i");if(pg)pg.style.width=Math.round(L.done/Math.max(1,L.total)*100)+"%";
   var ft=document.getElementById("ft");if(ft){ft.className="foot";var fb=ft.querySelector(".fb");if(fb){fb.className="fb";fb.textContent="🚩 신고했어 · 이 문제는 오답으로 안 칠게";}var nx=document.getElementById("nx");if(nx){nx.classList.remove("red");nx.textContent="계속";}}
@@ -1383,19 +1546,33 @@ function setAvatarOld(file){var fr=new FileReader();fr.onload=function(){var im=
   rpc("set_avatar",{p_token:S.acc.token,p_data:d}).then(function(){S.acc.avatar=d;save();toast("프로필 사진 바꿨어 📸");if(TAB==="me")myProfile();else settings();}).catch(function(e){toast(e.message);});};im.onerror=function(){toast("사진을 못 읽었어");};im.src=fr.result;};fr.readAsDataURL(file);}
 /* 친구 스트릭 */
 function fsView(lb,friends){var box=lb.querySelector("#fsl");if(!box)return;
- rpc("fs_list",{p_token:S.acc.token}).then(function(rows){rows=rows||[];var used=rows.length;lb.querySelector("#fsn").textContent=used+" / 5";var h="";
-  rows.forEach(function(r){if(r.status==="active"){var both=r.me_today&&r.other_today;
-    h+='<div class="row fs" data-pid="'+r.other+'"><span class="fsc'+(r.alive?"":" off")+'">'+icon("flame","ti"+(both?"":" off"))+r.cnt+'</span>'+avHTML(r.avatar,r.name)+'<span class="nm">'+esc(r.name)+'<span class="uid">나 '+(r.me_today?"✅":"⬜")+' · 친구 '+(r.other_today?"✅":"⬜")+'</span></span>'+(!r.other_today?'<button class="mini-btn pk" data-poke2="'+r.other+'" data-n="'+esc(r.name)+'">👉</button>':'')+'</div>';}
-   else if(r.status==="incoming")h+='<div class="row req">'+avHTML(r.avatar,r.name)+'<span class="nm">'+esc(r.name)+'<span class="uid">친구 스트릭 초대</span></span><button class="mini-btn ok" data-fsa="'+r.other+'">시작</button><button class="mini-btn" data-fsr="'+r.other+'">거절</button></div>';
-   else h+='<div class="row req">'+avHTML(r.avatar,r.name)+'<span class="nm">'+esc(r.name)+'<span class="uid">수락 대기 중</span></span><button class="mini-btn" data-fsr="'+r.other+'">취소</button></div>';});
-  var ids={};rows.forEach(function(r){ids[r.other]=1;});var cand=friends.filter(function(f){return !ids[f.player_id];});
-  if(!rows.length)h+='<div class="small" style="padding:4px 2px 8px">둘 다 하루에 레슨 1개 이상 하면 불꽃이 이어져. 최대 5명!</div>';
-  if(used<5&&cand.length)h+='<div class="fsadd">'+cand.map(function(f){return '<button class="mini-btn" data-fsi="'+f.player_id+'">🔥+ '+esc(f.name)+'</button>';}).join("")+'</div>';
-  box.innerHTML=h;box.querySelectorAll(".row[data-pid]").forEach(function(r){r.onclick=function(e){if(e.target.closest("button"))return;profileSheet(r.getAttribute("data-pid"));};});
-  box.querySelectorAll("[data-fsi]").forEach(function(b){b.onclick=function(){rpc("fs_invite",{p_token:S.acc.token,p_other:b.getAttribute("data-fsi")}).then(function(r){toast(r==="active"?"🔥 친구 스트릭 시작!":"초대를 보냈어 📨");fsView(lb,friends);}).catch(function(e){toast(e.message);});};});
-  box.querySelectorAll("[data-fsa]").forEach(function(b){b.onclick=function(){rpc("fs_respond",{p_token:S.acc.token,p_other:b.getAttribute("data-fsa"),p_accept:true}).then(function(){toast("🔥 친구 스트릭 시작!");fsView(lb,friends);}).catch(function(e){toast(e.message);});};});
-  box.querySelectorAll("[data-fsr]").forEach(function(b){b.onclick=function(){rpc("fs_respond",{p_token:S.acc.token,p_other:b.getAttribute("data-fsr"),p_accept:false}).then(function(){fsView(lb,friends);}).catch(function(e){toast(e.message);});};});
-  box.querySelectorAll("[data-poke2]").forEach(function(b){b.onclick=function(){rpc("poke",{p_token:S.acc.token,p_to:b.getAttribute("data-poke2")}).then(function(){toast("👉 "+b.getAttribute("data-n")+"를 찔렀어!");b.disabled=true;}).catch(function(e){toast(e.message);});};});
+ /* 2.15.1.t8 친구 스트릭 = 슬롯 5칸(희성: 아래에 친구 목록 늘어놓지 말고 슬롯에 추가) */
+ rpc("fs_list",{p_token:S.acc.token}).then(function(rows){rows=rows||[];var used=rows.length;lb.querySelector("#fsn").textContent=used+" / 5";
+  var JW=function(n){var c=String(n).charCodeAt(String(n).length-1);return c>=44032&&c<=55203&&(c-44032)%28?"과":"와";};
+  var redo=function(){fsView(lb,friends);};
+  var h='<div class="fsslots">';
+  rows.forEach(function(r,i){var both=r.status==="active"&&r.me_today&&r.other_today,cls=r.status==="active"?(both?" on":""):" wait";
+   var sub=r.status==="active"?'<span class="fsn2">'+icon("flame","ti"+(both?"":" off"))+(r.alive?r.cnt:0)+'</span>':r.status==="incoming"?'<span class="fsn2 inv">초대 왔어</span>':'<span class="fsn2 inv">대기 중</span>';
+   h+='<button class="fsslot'+cls+'" data-fsk="'+i+'">'+avHTML(r.avatar,r.name)+(r.status==="active"&&!r.other_today?'<i class="fsdot"></i>':'')+'<span class="fsnm">'+esc(r.name)+'</span>'+sub+'</button>';});
+  for(var e=used;e<5;e++)h+='<button class="fsslot empty"'+(e===used?' data-fsadd="1"':' disabled')+'><span class="fsplus">＋</span><span class="fsnm">'+(e===used?"친구 추가":"빈 칸")+'</span></button>';
+  h+='</div>';if(!rows.length)h+='<div class="small" style="padding:2px 2px 6px">둘 다 하루에 레슨 1개 이상 하면 불꽃이 이어져. ＋를 눌러 친구를 넣어 봐!</div>';
+  box.innerHTML=h;
+  var sheet=function(inner){var sh=$('<div class="sheet"><div class="sh-in fssh"><button class="shx" aria-label="닫기">✕</button>'+inner+'</div></div>');document.body.appendChild(sh);sh.querySelector(".shx").onclick=function(){sh.remove();};sh.onclick=function(ev){if(ev.target===sh)sh.remove();};return sh;};
+  var addB=box.querySelector("[data-fsadd]");if(addB)addB.onclick=function(){var ids={};rows.forEach(function(r){ids[r.other]=1;});var cand=friends.filter(function(f){return !ids[f.player_id];});
+   var sh=sheet('<div class="nct">🔥 친구 스트릭에 넣을 친구</div>'+(cand.length?cand.map(function(f){return '<button class="row fspick" data-fsi="'+f.player_id+'">'+avHTML(f.avatar,f.name)+'<span class="nm">'+esc(f.name)+'<span class="uid">@'+esc(f.username||"")+'</span></span><span class="mini-btn ok">초대</span></button>';}).join(""):'<div class="small" style="padding:10px 2px">넣을 수 있는 친구가 없어. 위에서 친구를 먼저 추가해 봐.</div>'));
+   sh.querySelectorAll("[data-fsi]").forEach(function(b){b.onclick=function(){b.disabled=true;rpc("fs_invite",{p_token:S.acc.token,p_other:b.getAttribute("data-fsi")}).then(function(r){toast(r==="active"?"🔥 친구 스트릭 시작!":"초대를 보냈어 📨");sh.remove();redo();}).catch(function(e){b.disabled=false;toast(e.message);});};});};
+  box.querySelectorAll("[data-fsk]").forEach(function(b){b.onclick=function(){var r=rows[+b.getAttribute("data-fsk")];if(!r)return;var nm=esc(r.name),act;
+   if(r.status==="active"){var c=r.alive?r.cnt:0;
+    act=sheet('<div class="fshd">'+avHTML(r.avatar,r.name)+'<div><b>'+nm+'</b><div class="small">'+icon("flame","ti")+' '+c+'일째 · 나 '+(r.me_today?"✅":"⬜")+' · 친구 '+(r.other_today?"✅":"⬜")+'</div></div></div>'+
+     (!r.other_today?'<button class="btn" id="fsp">👉 콕 찌르기</button>':'')+'<button class="btn ghost" id="fspf">프로필 보기</button><button class="btn ghost danger" id="fse">스트릭 끝내기</button>');
+    var pk=act.querySelector("#fsp");if(pk)pk.onclick=function(){pk.disabled=true;rpc("poke",{p_token:S.acc.token,p_to:r.other}).then(function(){toast("👉 "+r.name+"를 찔렀어!");}).catch(function(e){pk.disabled=false;toast(e.message);});};
+    act.querySelector("#fspf").onclick=function(){act.remove();profileSheet(r.other);};
+    act.querySelector("#fse").onclick=function(){act.remove();confirmBox(r.name+JW(r.name)+"의 친구 스트릭"+(c?" 🔥"+c+"일":"")+"을 끝낼까? 다시 하려면 처음부터 시작해야 해.",function(){rpc("fs_respond",{p_token:S.acc.token,p_other:r.other,p_accept:false}).then(function(){toast("친구 스트릭을 끝냈어");redo();}).catch(function(e){toast(e.message);});});};}
+   else if(r.status==="incoming"){act=sheet('<div class="fshd">'+avHTML(r.avatar,r.name)+'<div><b>'+nm+'</b><div class="small">친구 스트릭을 같이 하자고 초대했어</div></div></div><button class="btn" id="fsa">🔥 같이 시작하기</button><button class="btn ghost" id="fsr">거절</button>');
+    act.querySelector("#fsa").onclick=function(){act.remove();rpc("fs_respond",{p_token:S.acc.token,p_other:r.other,p_accept:true}).then(function(){toast("🔥 친구 스트릭 시작!");redo();}).catch(function(e){toast(e.message);});};
+    act.querySelector("#fsr").onclick=function(){act.remove();rpc("fs_respond",{p_token:S.acc.token,p_other:r.other,p_accept:false}).then(redo).catch(function(e){toast(e.message);});};}
+   else{act=sheet('<div class="fshd">'+avHTML(r.avatar,r.name)+'<div><b>'+nm+'</b><div class="small">친구가 수락하면 시작돼</div></div></div><button class="btn ghost" id="fsr">초대 취소</button>');
+    act.querySelector("#fsr").onclick=function(){act.remove();rpc("fs_respond",{p_token:S.acc.token,p_other:r.other,p_accept:false}).then(redo).catch(function(e){toast(e.message);});};}};});
  }).catch(function(e){box.innerHTML='<div class="small">'+esc(e.message)+'</div>';});}
 /* 실전 모드 */
 function fmtT(ms){ms=Math.max(0,ms);var t=Math.ceil(ms/1000);return Math.floor(t/60)+":"+("0"+t%60).slice(-2);}
@@ -1566,14 +1743,17 @@ function cosNew(id,lv){var o=[],t=TITLES[id];if(t&&lv===1)o.push("칭호 '"+t[0]
 var LV_MAX=150;
 /* 레벨 구간 색: 1~4 · 5~9 · 10~19 · 20~49 · 50~99 · 100~ */
 function lvTier(L){L=+L||1;return L>=100?5:L>=50?4:L>=20?3:L>=10?2:L>=5?1:0;}
-function lvNeed(L){return Math.round(40*Math.pow(L,1.6)/10)*10;}
+/* 2.16.0(희성: 레벨 기준 낮게, 30레벨부터 점점 어렵게) */
+/* 희성: 서버에 있는 레슨을 다 두 번씩 돌리면 60레벨(전 경로 1회 올킬 약 3.26만 XP → 두 번 6.5만, 60레벨 누적 5.93만) */function lvNeed(L){return Math.max(20,Math.round(12*Math.pow(L,1.2)*(L>=30?Math.pow(L/29,0.8):1)/10)*10);}
 function lvBase(L){var t=0;for(var k=1;k<L;k++)t+=lvNeed(k);return t;}
 function lvByXp(x){var L=1;while(L<LV_MAX&&x>=lvBase(L+1))L++;return L;}
 var LVM={lessons:["레슨 끝내기","개",function(L){return 2+Math.floor(L/3);}],correct:["문제 맞히기","개",function(L){return 20+L*4;}],perfects:["올킬(안 틀리고 끝내기)","번",function(L){return 1+Math.floor(L/8);}],
  reviews:["복습하기","번",function(L){return 1+Math.floor(L/6);}],days:["공부한 날","일",function(L){return 1+Math.floor(L/12);}],adv:["심화·극난도 레슨","개",function(L){return 1+Math.floor(L/10);}]};
+/* 미션 목표: 30레벨 전에는 낮게(×0.6), 30부터 점점 늘어 100레벨 무렵 ×2.5 */
+function lvMt(k,L){var f=L<30?0.6:Math.min(2.5,0.6*Math.pow(L/29,1.2));return Math.max(1,Math.round(LVM[k][2](L)*f));}
 var LVM_ORD=["lessons","correct","reviews","perfects","lessons","correct","adv","days"];
 function lvMs(L){var a=[LVM_ORD[L%LVM_ORD.length]];if(L>=10){var b=LVM_ORD[(L*3+1)%LVM_ORD.length];if(b!==a[0])a.push(b);}if(L>=30&&a.indexOf("adv")<0)a.push("adv");return a;}
-function lvInit(){if(isAdmin()&&!S.admT){S.admT=1;try{setCos("t","x_adm");}catch(e){}}if(S.ulv===undefined||S.ulv===null){S.ulv=lvByXp(S.xp||0);S.lvm=null;}var mcN=mainCourse()||"";if((myCos().mc||"")!==mcN&&S.badges){if(!S.badges._cos)S.badges._cos={};S.badges._cos.mc=mcN;S.badges._cos.at=Date.now();save();try{pushCos();}catch(e){}}if(myCos().lv!==S.ulv&&typeof setCos==="function"){var cc=S.badges&&S.badges._cos;if(!cc){if(!S.badges)S.badges={};S.badges._cos={};}S.badges._cos.lv=S.ulv;S.badges._cos.at=Date.now();save();try{pushCos();}catch(e){}}if(!S.lvm||S.lvm.lv!==S.ulv){var s=st();S.lvm={lv:S.ulv,ms:lvMs(S.ulv).map(function(k){return [k,LVM[k][2](S.ulv),s[k]||0];})};}}
+function lvInit(){if(isAdmin()&&!S.admT){S.admT=1;try{setCos("t","x_adm");}catch(e){}}if(S.ulv===undefined||S.ulv===null){S.ulv=lvByXp(S.xp||0);S.lvm=null;}/* 2.16.0: 그때까지 모은 XP만큼의 레벨은 미션을 깬 걸로 침(S.lvX = 그 시점 XP, 동기화 최댓값) */if(typeof S.lvX!=="number")S.lvX=S.xp||0;var Lx=lvByXp(S.lvX);if(Lx>S.ulv){S.ulv=Lx;S.lvm=null;}var mcN=mainCourse()||"";if((myCos().mc||"")!==mcN&&S.badges){if(!S.badges._cos)S.badges._cos={};S.badges._cos.mc=mcN;S.badges._cos.at=Date.now();save();try{pushCos();}catch(e){}}if(myCos().lv!==S.ulv&&typeof setCos==="function"){var cc=S.badges&&S.badges._cos;if(!cc){if(!S.badges)S.badges={};S.badges._cos={};}S.badges._cos.lv=S.ulv;S.badges._cos.at=Date.now();save();try{pushCos();}catch(e){}}if(!S.lvm||S.lvm.lv!==S.ulv){var s=st();S.lvm={lv:S.ulv,ms:lvMs(S.ulv).map(function(k){return [k,lvMt(k,S.ulv),s[k]||0];})};}}
 function lvMsProg(m){var v=(st()[m[0]]||0)-m[2];return Math.max(0,Math.min(m[1],v));}
 function lvState(){lvInit();var L=S.ulv,b0=lvBase(L),b1=lvBase(L+1),x=S.xp||0,ms=S.lvm.ms.map(function(m){return {k:m[0],n:LVM[m[0]][0],u:LVM[m[0]][1],t:m[1],v:lvMsProg(m)};});
  return {L:L,cur:Math.max(0,x-b0),need:b1-b0,pct:Math.min(100,Math.round(Math.max(0,x-b0)/(b1-b0)*100)),xpOk:x>=b1,ms:ms,msOk:ms.every(function(m){return m.v>=m.t;}),max:L>=LV_MAX};}
@@ -1582,7 +1762,7 @@ function lvCheck(){var s=lvState();if(s.max||!s.xpOk||!s.msOk)return;var L=S.ulv
  whenFree(function(){play("yay");var n=lvState();var sh=$('<div class="sheet"><div class="sh-in" style="text-align:center"><div class="small">레벨 업!</div><div class="lvbig lvi pop lt'+lvTier(L)+'" title="레벨 '+L+'">'+L+'</div>'+(lvTier(L)!==lvTier(L-1)?'<div class="small"><b>레벨 배지 색이 바뀌었어!</b></div>':'')+'<div class="nct" style="color:var(--ink)">💎 +'+g+'</div><div class="small" style="margin:8px 0 2px">다음 레벨까지 '+(n.need)+' XP</div>'+lvMsHTML(n)+'<button class="btn" style="margin-top:12px">좋아!</button></div></div>');document.body.appendChild(sh);sh.querySelector(".btn").onclick=function(){sh.remove();lvCheck();if(TAB==="home")home();else if(TAB==="me")myProfile();};});}
 function lvMsHTML(s){return '<div class="lvms">'+s.ms.map(function(m){var ok=m.v>=m.t;return '<div class="lvm'+(ok?" ok":"")+'"><span>🎯 '+esc(m.n)+' '+m.t+m.u+'</span><b>'+(ok?"✅":m.v+' / '+m.t)+'</b></div>';}).join("")+'</div>';}
 function lvCard(id){var s=lvState();return '<button class="lvcard" id="'+id+'"><div class="lvtop"><span class="ulvb lvi lt'+lvTier(s.L)+'" title="레벨 '+s.L+'">'+s.L+'</span><span class="small">'+(s.max?'최고 레벨!':s.xpOk?(s.msOk?'레벨 업 준비 완료!':'XP는 다 모았어 · 미션을 깨면 레벨 업'):'다음 레벨까지 '+(s.need-s.cur)+' XP')+'</span></div><div class="bar"><i style="width:'+s.pct+'%"></i></div>'+(s.max?'':lvMsHTML(s))+'</button>';}
-function lvSheet(){var s=lvState(),rows=[];for(var L=s.L+1;L<=Math.min(LV_MAX,s.L+5);L++)rows.push('<div class="lvrow"><b>Lv.'+L+'</b><span>누적 '+lvBase(L)+' XP</span><span>'+lvMs(L-1).map(function(k){return LVM[k][0]+' '+LVM[k][2](L-1)+LVM[k][1];}).join(" · ")+'</span><span>💎'+lvReward(L)+'</span></div>');
+function lvSheet(){var s=lvState(),rows=[];for(var L=s.L+1;L<=Math.min(LV_MAX,s.L+5);L++)rows.push('<div class="lvrow"><b>Lv.'+L+'</b><span>누적 '+lvBase(L)+' XP</span><span>'+lvMs(L-1).map(function(k){return LVM[k][0]+' '+lvMt(k,L-1)+LVM[k][1];}).join(" · ")+'</span><span>💎'+lvReward(L)+'</span></div>');
  var sh=$('<div class="sheet"><div class="sh-in"><div class="qt">⭐ 내 레벨</div>'+lvCard("lvx")+'<div class="small" style="margin:10px 2px 6px">레벨이 오를수록 필요한 XP가 늘고 미션도 어려워져. XP를 다 모으고 레벨업 미션까지 깨야 다음 레벨로 올라가.</div><div class="lvtbl">'+rows.join("")+'</div><button class="shx" id="cx" aria-label="닫기">✕</button></div></div>');
  document.body.appendChild(sh);sh.querySelector("#cx").onclick=function(){sh.remove();};}
 /* ===== 2.10 피니 레벨: 단원 피니는 일반 경로 완주 Lv.1 → 심화 완주 Lv.2 → 극난도 완주 Lv.3 ===== */
@@ -2147,7 +2327,7 @@ function jumpEnd(ok){var j=L.jump,key=L.key;L=null;
 function mx(a,b){return Math.max(+a||0,+b||0);}
 function mergeObjMax(a,b){a=a||{};b=b||{};var o={};Object.keys(a).concat(Object.keys(b)).forEach(function(k){var x=a[k],y=b[k];if(typeof x==="number"||typeof y==="number")o[k]=mx(x,y);else if(x&&typeof x==="object"&&y&&typeof y==="object")o[k]=mergeObjMax(x,y);else o[k]=x!==undefined?x:y;});return o;}
 var _mc0=null;function mergeCloud(c){if(!c)return;if(c.cards&&typeof c.cards==="object"){S.cards=S.cards||{};Object.keys(c.cards).forEach(function(k){var a=S.cards[k],b=c.cards[k];if(!b||!b.u)return;if(!a)S.cards[k]=b;else if((b.y||0)>(a.y||0)&&a.k==="p"){a.y=b.y;a.u=b.u;a.n=b.n;}});}if(c.flowNm&&(c.flowAt||0)>(S.flowAt||0)){S.flowNm=c.flowNm;S.flowAt=c.flowAt;}setTimeout(function(){try{migSec();}catch(e){}},0);if(c.path&&c.pv!==2){try{c.path=migPath(JSON.parse(JSON.stringify(c.path)));}catch(e){}}
- S.xp=mx(S.xp,c.xp);if(c.ulv&&(!S.ulv||c.ulv>S.ulv)){S.ulv=c.ulv;S.lvm=c.lvm||null;}S.path=mergeObjMax(S.path,c.path);
+ S.xp=mx(S.xp,c.xp);if(c.ulv&&(!S.ulv||c.ulv>S.ulv)){S.ulv=c.ulv;S.lvm=c.lvm||null;}{var cx=typeof c.lvX==="number"?c.lvX:(c.xp||0);if(typeof S.lvX!=="number"||cx>S.lvX)S.lvX=cx;}S.path=mergeObjMax(S.path,c.path);
  if(c.items){S.items=S.items||{};Object.keys(c.items).forEach(function(k){var a=S.items[k],b=c.items[k];if(!a||(b&&(b.seen||0)>(a.seen||0)))S.items[k]=b;});}
  if(c.last&&(!S.last||c.last>S.last)){S.last=c.last;S.streak=c.streak;}else if(c.last===S.last)S.streak=mx(S.streak,c.streak);
  if(c.wk&&S.wk&&c.wk.k===S.wk.k){S.wk.xp=mx(S.wk.xp,c.wk.xp);S.wk.cx=mergeObjMax(S.wk.cx,c.wk.cx);}else if(c.wk&&(!S.wk||c.wk.k>S.wk.k))S.wk=c.wk;
@@ -2162,8 +2342,10 @@ var _mc0=null;function mergeCloud(c){if(!c)return;if(c.cards&&typeof c.cards==="
  if(c.dq&&c.dq.d){if(!S.dq||S.dq.d<c.dq.d)S.dq=c.dq;else if(S.dq.d===c.dq.d){S.dq.p=mergeObjMax(S.dq.p,c.dq.p);S.dq.done=mergeObjMax(S.dq.done,c.dq.done);S.dq.all=mx(S.dq.all,c.dq.all);S.dq.ch=mergeObjMax(S.dq.ch,c.dq.ch);}}
  if(!S.goal&&c.goal)S.goal=c.goal;if(c.dday&&(!S.dday||(c.dday.fin&&!S.dday.fin&&c.dday.date===S.dday.date)))S.dday=c.dday;}
 var PULLT=0;
-function pullCloud(force){if(!online())return Promise.resolve();if(!force&&Date.now()-PULLT<60000)return Promise.resolve();PULLT=Date.now();
- return rpc("load_progress",{p_token:S.acc.token}).then(function(c){if(c){mergeCloud(c);weekRoll();save();}}).catch(function(){}).then(function(){PULLED=true;syncUp();});}
+var PULLP=null;function pullCloud(force){if(!online())return Promise.resolve();if(PULLP)return PULLP;if(!force&&Date.now()-PULLT<60000)return Promise.resolve();PULLT=Date.now();PULLP=pullCloud0().then(function(){PULLP=null;},function(){PULLP=null;});return PULLP;}
+function pullCloud0(){
+ /* 2.16.0: 받기에 실패하면 올리지 않음(예전엔 실패해도 PULLED=true로 바꿔 합치지 않은 기기 상태로 서버를 덮어썼음) */
+ return rpc("load_progress",{p_token:S.acc.token}).then(function(c){if(c){mergeCloud(c);weekRoll();save();}PULLED=true;syncUp();}).catch(function(){PULLT=0;});}
 var WBUSY=0;
 function wnow(){return {gems:+S.gems||0,freeze:+S.freeze||0,dbl:+S.dbl||0};}
 function wset(w,extra){extra=extra||{};S.gems=Math.max(0,(+w.gems||0)+(extra.gems||0));S.freeze=Math.max(0,(+w.freeze||0)+(extra.freeze||0));S.dbl=Math.max(0,(+w.dbl||0)+(extra.dbl||0));}
@@ -2203,7 +2385,7 @@ function nfSheet(k){if(!k){k="n";for(var j=0;j<NFK.length;j++)if(nfUnread(NFK[j]
  sh.querySelectorAll("[data-nk]").forEach(function(b){b.onclick=function(){nfSheet(b.getAttribute("data-nk"));};});
  sh.querySelectorAll("[data-nfa]").forEach(function(b){b.onclick=function(){var a=b.getAttribute("data-nfa");sh.remove();
   if(a==="fr"){SOC="friends";TAB="friends";friendsTab();}else if(a==="lg"){SOC="league";TAB="league";league();}else if(a==="em")emailSheet(function(){refresh();});else if(a==="up")checkUpdate(true);else if(/^gi:/.test(a)){var gid=+a.slice(3);if(S.giSeen)delete S.giSeen["gi"+gid];rpc("my_group_invites",{p_token:S.acc.token}).then(function(r){var v=(r||[]).filter(function(z){return z.group_id===gid;})[0];if(!v){toast("이미 답했거나 지난 초대야");return;}GIQ.unshift(v);if(!GIB){GIB=1;whenFree(giShow);}}).catch(function(e){toast(v31Err(e));});}};});}
-function nfFriends(){if(!online())return Promise.resolve();return friendsLoad().then(function(rows){(rows||[]).forEach(function(r){if(r.status==="incoming")nfAdd("s","fr"+r.player_id,esc(r.name)+"님이 친구 요청을 보냈어","@"+r.username+" · 친구 탭에서 수락할 수 있어",{act:"fr"});});}).catch(function(){});}
+function nfFriends(){if(!online())return Promise.resolve();return rpc("friend_list",{p_token:S.acc.token,p_week:weekKey()}).then(function(rows){(rows||[]).forEach(function(r){if(r.status==="incoming")nfAdd("s","fr"+r.player_id,esc(r.name)+"님이 친구 요청을 보냈어","@"+r.username+" · 친구 탭에서 수락할 수 있어",{act:"fr"});});}).catch(function(){});}
 var RFT=0;
 function softRefresh(force){if(!online())return Promise.resolve(false);if(!force&&Date.now()-RFT<15000)return Promise.resolve(false);RFT=Date.now();
  var before=JSON.stringify(snapshot());[pollPokes,claimGrants,checkNotice].forEach(function(f){try{f();}catch(e){}});
@@ -2258,7 +2440,7 @@ var TIT=[
  {stage:"t_me",sel:".pfbtns",t:"꾸미기로 링·칭호·배너를 바꾸고, 피니 도감에서 모은 피니를 볼 수 있어.",info:1},
  {stage:"t_me",sel:".pseg",t:"기록·배지·숙련도를 여기서 확인해.",info:1},
  {stage:"t_event",sel:".qseg",t:"일일·주간·레벨업·이벤트 퀘스트가 있어. 빨간 점이 있으면 받을 보상이 있다는 뜻이야.",info:1},
- {stage:"t_event",sel:"#qbody .qlink",t:"바로가기를 누르면 그 퀘스트를 하러 바로 이동해.",info:1},
+ {stage:"t_event",sel:"#qbody .qlink",opt:1,t:"바로가기를 누르면 그 퀘스트를 하러 바로 이동해.",info:1},
  {stage:"t_shop",sel:".shopitem",t:"보석으로 하트를 채우거나 힌트·프리즈·더블러 같은 아이템을 살 수 있어.",info:1},
  /* 2.14.2.t15 2.12 이후 새 기능 둘러보기(실제 화면을 열면서 안내). go = 그 단계 전에 열 화면, opt = 그 화면에 없으면(과목·로그인 따라) 건너뜀 */
  {stage:"u212",go:function(){u212Go(goHome);},sel:"#cont",t:"2.12 이후에 새로 생긴 걸 화면에서 하나씩 보여 줄게! 먼저, 레슨 중간에 나가도 다음에 그 레슨을 열면 이어서 할 수 있어.",info:1},
@@ -2274,7 +2456,7 @@ var TIT=[
  {stage:"u212",go:function(){u212Go(myProfile);},sel:".pfhd .avlv",opt:1,t:"레벨 배지가 프로필 사진 오른쪽 아래에 붙어. 피니 도감에서 피니를 누르면 프로필 대표 피니·홈 화면 피니로 정할 수 있어.",info:1},
  {stage:"u212",go:function(){u212Go(settings);},sel:"#hapb",t:"📱 정답·오답 진동이 생겼어. 바로 아래 🌙 다크 모드는 '자동'으로 두면 휴대폰 설정을 따라가.",info:1},
  {stage:"u212",sel:"#cpn",t:"🎁 쿠폰을 받으면 여기에 입력해.",info:1},
- {stage:"u212",go:function(){u212Go(goHome);},sel:"#hpr",t:"끝! 이 안내는 설정 → ❓ 도움말에서 다시 볼 수 있어.",info:1}];
+ {stage:"u212",go:function(){u212Go(goHome);},sel:'.nav button[data-t="set"]',t:"끝! 이 안내는 설정 → ❓ 도움말에서 다시 볼 수 있어.",info:1}];
 function goHome(){TAB="home";home();}
 function u212Go(fn){document.querySelectorAll(".sheet").forEach(function(e){e.remove();});try{fn();}catch(e){}window.scrollTo(0,0);}
 /* 예전부터 쓰던 사람(XP·푼 문제·레슨 기록이 있음)이면 S.tut(새 튜토리얼을 끝낸 표시)가 없어도 띄움 */
@@ -2285,7 +2467,7 @@ function u212Ask(){if(document.getElementById("uy")||document.getElementById("sp
  sh.querySelector("#un").onclick=function(){sh.remove();tutEnd("u212");};}
 var TUTK="",TSTN={u212:"2.12 이후 새 기능 둘러보기",start:"레슨 시작하기",after1:"첫 레슨 끝난 뒤 (스트릭·목표·이어하기)",q:"문제 화면 (힌트·범위 밖)",wn:"오답노트",rv:"연습 및 복습",t_social:"소셜 탭",t_me:"프로필 탭",t_event:"퀘스트 탭",t_shop:"상점"};
 function tstg(k){return {st:TIT.filter(function(x){return x.stage===k;})};}
-function tabTut(t){if(!S.tut)return;var k={league:"t_social",friends:"t_social",me:"t_me",event:"t_event",shop:"t_shop"}[t];if(!k||tutDone(k))return;setTimeout(function(){if(!document.getElementById("spov")&&!document.getElementById("splash"))spotRun(k);},350);}
+function tabTut(t){/* 2.15.1 예전 사용자(S.tut 없음)도 레슨 기록이 있으면 탭 안내 */if(!S.tut&&!((st().lessons||0)>0||(S.xp||0)>0))return;var k={league:"t_social",friends:"t_social",me:"t_me",event:"t_event",shop:"t_shop"}[t];if(!k||tutDone(k))return;var n=0;setTimeout(function go(){/* 다른 안내·로딩·시트가 끝날 때까지 잠깐 기다렸다가(최대 약 8초) */var sp=t==="shop";if(!sp&&TAB!==t&&!(t==="league"&&TAB==="friends"))return;if(document.getElementById("spov")||document.getElementById("splash")||document.getElementById("socld")||(!sp&&document.querySelector(".sheet"))||L){if(++n<32)setTimeout(go,250);return;}if((t==="league"||t==="friends")&&SOCW){if(++n<48)setTimeout(go,250);return;}spotRun(k);},450);}
 function dueN0(){try{return poolOf("due").length>0;}catch(e){return false;}}
 function afterSplash(fn){var t=function(){if(document.getElementById("splash")||document.getElementById("spov")||TAB!=="home")setTimeout(t,300);else setTimeout(fn,250);};t();}
 function tutDone(k){S.tutSt=S.tutSt||{};if(S.tutSt.home&&!S.tutSt._m){S.tutSt._m=1;S.tutSt.start=1;S.tutAsk=1;Object.keys(TSTN).forEach(function(z){if(z!=="start"&&z!=="u212")S.tutSt[z]=1;});}return !!S.tutSt[k];}
@@ -2297,9 +2479,9 @@ function spotRun(key,force,cb){var g=tstg(key);if(document.getElementById("spov"
  function place(el,pad){var r=el.getBoundingClientRect(),W=innerWidth,H=innerHeight,x=r.left-pad,y=r.top-pad,w=r.width+pad*2,h=r.height+pad*2;hole.style.cssText="left:"+x+"px;top:"+y+"px;width:"+w+"px;height:"+h+"px";
   var d={t:[0,0,W,Math.max(0,y)],b:[0,y+h,W,Math.max(0,H-y-h)],l:[0,y,Math.max(0,x),h],r:[x+w,y,Math.max(0,W-x-w),h]};ov.querySelectorAll(".spd").forEach(function(e){var q=d[e.dataset.p];e.style.cssText="left:"+q[0]+"px;top:"+q[1]+"px;width:"+q[2]+"px;height:"+q[3]+"px";});
   var below=(y+h/2)<H*0.55;bub.style.top=below?Math.min(H-170,y+h+12)+"px":"auto";bub.style.bottom=below?"auto":Math.max(10,H-y+12)+"px";}
- function show(){if(!alive)return;var st=g.st[i];if(!st){end(true);return;}
+ function show(){if(!alive)return;var st=g.st[i];if(!st){end(true);return;}if(document.getElementById("socld")){ov.style.display="none";setTimeout(show,250);return;}
     if(st.go&&gi!==i){gi=i;wait=0;cur=null;ov.style.display="none";try{st.go();}catch(e){}setTimeout(show,500);return;}
-    var el=typeof st.sel==="function"?st.sel():document.querySelector(st.sel);if(el&&!el.offsetParent&&st.opt)el=null;if(!el){ov.style.display="none";wait++;if(st.opt&&wait>6){wait=0;i++;show();return;}if(wait>12){end(false);toast("지금은 보여 줄 수 없어. 해당 화면이 나오면 도움말에서 다시 봐!");}else setTimeout(show,250);return;}
+    var el=typeof st.sel==="function"?st.sel():document.querySelector(st.sel);if(el&&!el.offsetParent&&st.opt)el=null;if(!el){ov.style.display="none";wait++;/* 2.15.1 화면(리그 순위 등)이 늦게 그려져도 기다림: 로딩 화면이 떠 있으면 계속, 선택 단계 4초·필수 단계 8초 뒤엔 그 단계만 건너뛰고 다음으로(전체를 끝내지 않음) */var busy=!!document.getElementById("socld")||!!document.querySelector("#lb .small")&&/불러오는 중/.test((document.querySelector("#lb")||{}).textContent||"");if(busy&&wait<48){setTimeout(show,250);return;}if(wait>(st.opt?16:32)){wait=0;i++;if(i>=g.st.length){end(true);return;}show();return;}setTimeout(show,250);return;}
   wait=0;ov.style.display="";if(el.scrollIntoView)el.scrollIntoView({block:"center"});cur=el;place(el,st.pad||4);
   ov.querySelector(".spt").textContent=st.t;ov.querySelector(".spc").textContent=g.st.length>1?(i+1)+" / "+g.st.length:"";var nx=ov.querySelector("#spnx");nx.style.display=st.click?"none":"";nx.textContent=i<g.st.length-1?"다음":"끝!";
   ov.classList.toggle("pass",!!st.click);
