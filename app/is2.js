@@ -169,10 +169,12 @@ function IS2conv(f,n,uid){var o=IS2Vary.makeQuestion(f,n),x={u:uid,fid:f.id,fam:
  if(x.t==="mcq"&&x.a<0)x.a=0;return x;}
 function hshS(s){var h=0;s=String(s);for(var i=0;i<s.length;i++)h=(h*31+s.charCodeAt(i))|0;return h;}
 /* 그래프(자료 해석) SVG */
-function is2Graph(g){var W=300,H=170,L=40,B=30,xs=g.xs,ys=[],COL=["#2563eb","#e5484d","#16a34a","#d97706"];Object.keys(g.lines).forEach(function(k){ys=ys.concat(g.lines[k]);});
+function is2Graph(g){var W=300,H=170,L=48,B=30,xs=g.xs,ys=[],COL=["#2563eb","#e5484d","#16a34a","#d97706"];Object.keys(g.lines).forEach(function(k){ys=ys.concat(g.lines[k]);});
  var mn=Math.min.apply(null,ys),mx=Math.max.apply(null,ys),y0=mn<0?mn*1.1:(mn>mx*0.5?mn-(mx-mn)*0.3:0),y1=mx+(mx-y0)*0.1;
  var sx=g.bar?function(x){return L+24+xs.indexOf(x)*(W-L-48)/Math.max(1,xs.length-1);}:function(x){return L+(x-xs[0])/(xs[xs.length-1]-xs[0])*(W-L-18);},sy=function(y){return H-B-(y-y0)/(y1-y0)*(H-B-10);};
  var s='<svg viewBox="0 0 '+W+' '+H+'" class="qsvg" fill="currentColor"><line x1="'+L+'" y1="'+(H-B)+'" x2="'+(W-5)+'" y2="'+(H-B)+'" stroke="#999"/><line x1="'+L+'" y1="5" x2="'+L+'" y2="'+(H-B)+'" stroke="#999"/>';
+ var st=(y1-y0)/4,mg=Math.pow(10,Math.floor(Math.log(st)/Math.LN10)),nr=st/mg;st=(nr<=1?1:nr<=2?2:nr<=2.5?2.5:nr<=5?5:10)*mg;var dc=Math.max(0,-Math.floor(Math.log(st)/Math.LN10+1e-9))+(st/mg===2.5?1:0);
+ for(var tv=Math.ceil(y0/st-1e-9)*st;tv<=y1+1e-9;tv+=st){var ty=sy(tv),tl=Math.abs(tv)<st/1e6?"0":tv.toFixed(dc);s+='<line x1="'+(L-3)+'" y1="'+ty+'" x2="'+L+'" y2="'+ty+'" stroke="#999"/><text x="'+(L-5)+'" y="'+(ty+3)+'" font-size="9" text-anchor="end">'+tl+'</text>';}
  if(y0<0)s+='<line x1="'+L+'" y1="'+sy(0)+'" x2="'+(W-5)+'" y2="'+sy(0)+'" stroke="#bbb" stroke-dasharray="3"/>';
  xs.forEach(function(x,i){s+='<text x="'+sx(x)+'" y="'+(H-B+13)+'" font-size="9" text-anchor="middle">'+esc(g.labels?g.labels[i]:x)+'</text>';});
  s+='<text x="'+(W/2)+'" y="'+(H-3)+'" font-size="10" text-anchor="middle">'+esc(g.x)+'</text><text x="11" y="'+(H/2)+'" font-size="10" transform="rotate(-90 11 '+(H/2)+')" text-anchor="middle">'+esc(g.y)+'</text>';
