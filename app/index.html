@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>내신돌고래</title>
+<title>내신돌고래</title>
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="내신돌고래">
 <meta property="og:title" content="내신돌고래 웹앱">
@@ -795,11 +796,12 @@ html.dark .btn{background:#1f6feb;border-bottom-color:#1a56c4}html.dark .btn.ok{
 html.dark .dtnow{background:#1f252c;border-color:#a16207}html.dark .dtsrc blockquote{background:#2a2412;border-color:#d97706}html.dark .dtdeed{border-color:#374151}html.dark .dtdeed li span{color:#60a5fa}
 html.dark .dtkind{background:#312e81;color:#c7d2fe}html.dark .dk-p .dtkind{background:#78350f;color:#fde68a}html.dark .dk-e .dtkind{background:#7f1d1d;color:#fecaca}html.dark .dk-d .dtkind{background:#44403c;color:#e7e5e4}
 </style>
-<link rel="preload" as="image" href="img/fa/wave_s.webp">
+<link rel="preload" as="image" href="img/fa/load.webp">
 <style>/* 2.17.1.t7 첫 로딩 피니: 큰 스크립트보다 먼저 읽히게 head에 */.fa{display:inline-block;background-repeat:no-repeat;background-size:800% 600%;background-position:0 0}.fa-wave-s{background-image:url(img/fa/wave_s.webp)}#splash .spf.fa{display:block;width:170px;height:170px;animation:faX .24s steps(8,jump-none) infinite,faY 1.44s steps(6,jump-none) infinite}@keyframes faX{from{background-position-x:0}to{background-position-x:100%}}@keyframes faY{from{background-position-y:0}to{background-position-y:100%}}</style>
 </head>
 <body>
-<div id="splash"><span class="spf fa fa-wave-s" aria-hidden="true"></span><div class="spt">내신돌고래</div><div class="spbar"><i></i></div><div class="sptip"><b>💡 알고 있었어?</b><span id="sptip"></span><small id="sppath" class="sppath"></small></div></div>
+<style>/* 2.17.2.t10 로딩 피니: 움직이는 webp 한 장(메인 스레드가 바빠도 안 멈춤) */#splash img.spf.fl,#socld img.spf.fl,#lsld img.spf.fl{display:block;width:170px;height:170px;animation:none!important;background:none}#tbld img.spf.fl{display:block;width:120px;height:120px;animation:none!important;background:none}</style>
+<div id="splash"><img class="spf fl" src="img/fa/load.webp" alt="" aria-hidden="true"><div class="spt">내신돌고래</div><div class="spbar"><i></i></div><div class="sptip"><b>💡 알고 있었어?</b><span id="sptip"></span><small id="sppath" class="sppath"></small></div></div>
 <script>window.SPLASH_T0=Date.now();(function(){try{var r=(window.Store&&Store.get())||localStorage.getItem("hsk_v1");var jr=r?JSON.parse(r):{};if(jr.dark)document.documentElement.classList.add("dark");if(window.applyFont)applyFont(jr.font===undefined?"c24":jr.font);}catch(e){}
 var T=[["틀린 문제는 오답노트에 모여. 두 번 연속 맞히면 '정복'!", "홈 → 연습하기 → 오답노트"], ["헷갈리기 쉬운 짝만 모아 둔 함정 카드가 있어", "홈 → 연습하기 → 함정 카드"], ["연표에선 주제별로 사건을 한눈에 볼 수 있어", "홈 → 연습하기 → 연표"], ["실전 모드는 3·5·10·30분 중에 골라서 시험처럼 풀 수 있어", "홈 → 연습하기 → 실전 모드"], ["밀린 복습이 있으면 복습하기 버튼에 빨간 숫자가 떠", "홈 → 복습하기"], ["퀘스트 하나 깰 때마다 겨울 산을 한 칸씩 올라가", "홈 → 오늘의 퀘스트 / 이벤트 탭"], ["모인 걸음은 전진하기를 눌러야 올라가!", "이벤트 탭 → 전진하기"], ["전용 미션을 깨면 칸을 더 받아", "이벤트 탭 → 🎯 미션"], ["XP 더블러를 켜면 15분 동안 XP가 2배야", "위쪽 💎 누르기 → 상점 → XP 더블러 켜기"], ["스트릭 프리즈를 끼워 두면 하루 쉬어도 연속 기록이 안 끊겨", "위쪽 💎 누르기 → 상점"], ["시험 날짜를 넣으면 홈에 D-day가 떠", "홈 → D-day 칸 누르기"], ["배지 레벨을 올리면 칭호·배너·링·배경을 받아", "프로필 → 🏆 배지"], ["받은 링·칭호·배너·배경은 여기서 바꿔", "프로필 → 🎨 꾸미기"], ["단원 경로를 끝까지 가면 그 단원 피니를 모아", "프로필 → 🐬 피니 도감"], ["이번 주에 제일 많이 공부한 과목이 주요 과목으로 떠", "프로필 → 📊 기록"], ["친구가 공부를 안 했으면 찌르기로 알려줘", "소셜 → 👥 친구"], ["주간 리그에서 순위를 확인해 봐", "소셜 → 🏆 리그"], ["과목을 바꾸려면 위쪽 왼쪽 과목 이름을 눌러", "위쪽 과목 이름 누르기"], ["밤 공부엔 다크 모드가 눈이 편해", "설정 → 🎨 화면·소리 → 다크 모드"], ["틀렸을 때 한 줄 메모를 남길 수 있어. 귀찮으면 꺼도 돼", "설정 → 📚 공부 → 오답 메모"], ["글꼴을 바꿀 수 있어", "설정 → 🎨 화면·소리 → 글꼴"], ["막히면 힌트! 💎10개로 오답 하나를 지우거나 첫 글자를 알려줘", "레슨 중 → 오른쪽 위 💡"], ["공부 팁: 연도를 외우기 전에 사건 순서부터 잡아두면 덜 헷갈려", ""], ["공부 팁: 시험 전날엔 새 문제보다 오답노트 한 바퀴가 효율 갑", ""]];
 window.hideSplash=function(){var sp=document.getElementById("splash");if(!sp)return;sp.classList.add("out");setTimeout(function(){if(sp.parentNode)sp.remove();},500);};setTimeout(window.hideSplash,6000);
@@ -814,7 +816,7 @@ window.SPTIPS=T;var tp=T[Math.floor(Math.random()*T.length)];document.getElement
 <script src="is2.js"></script>
 <script src="maps.js"></script>
 <script src="sc2kb.js"></script>
-<script src="sc2gen.js"></script>
+<script src="sc2gen.js"></script><script src="hk2kb.js"></script><script src="hk2gen.js"></script>
 <script src="qgen.js"></script>
 <script src="years.js"></script>
 <script src="app.js"></script>
@@ -1518,6 +1520,39 @@ html.dark .rep.edb{color:#8ab4ff;background:#1c2738;border-color:#2f4a73}
 .qdgw{margin:8px 0}
 </style>
 <style>/* 2.17.1.t14 빈칸 뒤 조사 */.qt .bjo{opacity:.45}.qt .bjo.on{opacity:1}.dttm{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 8px}.dttm span{background:var(--chip,#eef2ff);color:#1e40af;border-radius:999px;padding:3px 10px;font-size:14px;font-weight:700}html.dark .dttm span{background:#1e2a44;color:#8ab4ff}.tag.qctx{background:#eef1f5;color:#4b5563}html.dark .tag.qctx{background:#2b313b;color:#c9d1d9}</style>
+<style>/* 2.17.2.t1 심화·극난도 바로 가기 */.advlock{display:flex;flex-direction:column;align-items:center;gap:8px}.advj{border:1.5px solid #7c3aed;color:#7c3aed;background:transparent;border-radius:999px;padding:7px 14px;font-weight:700;font-size:14px;cursor:pointer}.advj.xj{border-color:#111827;color:#111827}html.dark .advj{color:#c4b5fd;border-color:#a78bfa}html.dark .advj.xj{color:#e5e7eb;border-color:#9ca3af}</style>
+<style>/* 2.17.2.t2 닉네임 검열 · 대결 범위 */
+.ntrow{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 2px;border-bottom:1px solid var(--line,#e5e7eb)}.ntrow>span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tyc[disabled]{opacity:.35;text-decoration:line-through}
+</style>
+<style>/* 2.17.2.t3 교과서 고르기 */.tbkl{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}.tbkb.on{border-color:var(--b,#2563eb);color:var(--b,#2563eb)}.tbkrow{display:flex;align-items:center;gap:6px;margin:4px 0 10px;font-size:14px}.tbkrow .mini-btn{margin-left:auto}</style><style>/* 2.17.2.t10 흐름 띠·사슬 */.ftl{display:flex;align-items:stretch;gap:2px;overflow-x:auto;margin:2px 0 10px;padding-bottom:2px}.ftlc{flex:1 0 64px;min-width:64px;border-radius:10px;padding:5px 4px;text-align:center;font-size:11.5px;line-height:1.25;background:#eef2f7;color:#6b7280;display:flex;flex-direction:column;gap:2px}.ftlc b{font-size:10.5px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.ftlc.pst{background:#e0ecff;color:#1e40af}.ftlc.cur{background:#2563eb;color:#fff;box-shadow:0 0 0 2px #93c5fd}.ftlc.fut{background:repeating-linear-gradient(45deg,#f3f4f6,#f3f4f6 6px,#e9ebef 6px,#e9ebef 12px);color:#9ca3af}.ftli{width:30px;height:30px;margin:0 auto 1px;display:block}.dtsi{width:150px;height:150px;display:block;margin:0 auto 6px}.dtfi{width:96px;height:96px;display:block;margin:0 auto 4px}.ftla{align-self:center;color:#9ca3af;font-size:12px}.flch{display:flex;flex-direction:column;align-items:stretch;margin:4px 0}.fcb{border-radius:12px;padding:9px 11px;font-size:14px;line-height:1.45}.fcc{background:#fff7e6;border:1.5px solid #f5c26b}.fcr{background:#e8f7ee;border:1.5px solid #6cc28e;font-weight:700}.fca{text-align:center;color:#9ca3af;font-size:15px;line-height:1.3}.fcs{height:10px}html.dark .ftlc{background:#262c35;color:#9aa4b2}html.dark .ftlc.pst{background:#1e3358;color:#b9d2ff}html.dark .ftlc.cur{background:#3b82f6;color:#fff}html.dark .ftlc.fut{background:#22272e;color:#6b7280}html.dark .fcc{background:#3a2e17;border-color:#8a6a2b}html.dark .fcr{background:#173326;border-color:#2f7a4f}</style>
+<style>/* 2.17.2.t11 연표 띠 */.tlvw{margin:2px 0 10px}.tlv{width:100%;max-width:420px;display:block;margin:0 auto}.tla{stroke:#9ca3af;stroke-width:3;stroke-linecap:round}.tlb{fill:#fde68a}.tlq{font-size:11px;font-weight:800;fill:#92400e;text-anchor:middle}.tlc{fill:#2563eb;stroke:#fff;stroke-width:2}.tly{font-size:13px;font-weight:800;fill:#1f2937;text-anchor:middle}.tln{font-size:11px;fill:#4b5563;text-anchor:middle}html.dark .tlb{fill:#5b4a17}html.dark .tlq{fill:#fde68a}html.dark .tly{fill:#e5e7eb}html.dark .tln{fill:#9ca3af}</style>
+<style>/* 2.17.2.t15 문제 그림 */.qimg{text-align:center;margin:6px 0 10px}.qimg img{width:180px;height:180px}.qimgs{display:flex;justify-content:center;gap:8px;margin:6px 0 10px}.qimgs figure{margin:0;text-align:center}.qimgs img{width:96px;height:96px;display:block}.qimgs figcaption{font-weight:700;font-size:15px;margin-top:2px}</style>
+<style>/* 2.17.2.t15 대화 삽화 */.qtalk{margin:6px 0 12px;display:flex;flex-direction:column;gap:8px}.qtalk .tk{display:flex;align-items:flex-end;gap:8px}.qtalk .tk.r{flex-direction:row-reverse}.qtalk .tk img{width:54px;height:54px;flex:none}.qtalk .tb{background:#fff;border:2px solid #d6d3ca;border-radius:16px;padding:8px 12px;font-size:15px;line-height:1.45;max-width:78%;position:relative}.qtalk .tk:not(.r) .tb{border-bottom-left-radius:4px}.qtalk .tk.r .tb{border-bottom-right-radius:4px}html.dark .qtalk .tb{background:#22272e;border-color:#3a414b;color:#e6edf3}</style>
+<style>/* 2.17.2.t17 */.ftl{padding:4px 3px 6px}.qa:has(.dtc){padding-bottom:calc(130px + env(safe-area-inset-bottom))}.qtalk .tk.r img{transform:scaleX(-1)}.bdrow{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 12px}.bdc{border-radius:999px;padding:5px 11px;font-size:14px;background:#eef2f7;color:#1f2328}.bdc b{color:#2563eb;margin-right:3px}.bdc.bd0{background:#fde68a}html.dark .bdc{background:#2b313b;color:#e6edf3}html.dark .bdc b{color:#8ab4ff}html.dark .bdc.bd0{background:#5b4a14}</style>
+<style>/* 2.17.2.t20 역사 TMI 로딩 화면 */
+.anld{position:fixed;inset:0;z-index:72;background:var(--bg);display:flex;flex-direction:column;align-items:center;justify-content:center;padding:24px;transition:opacity .3s;cursor:pointer}
+.anld.out{opacity:0;pointer-events:none}
+.ancard{width:100%;max-width:340px;background:#fff;border-radius:22px;padding:22px 20px 18px;box-shadow:0 10px 30px rgba(31,35,40,.12),0 0 0 2px #fde68a inset;position:relative;animation:anIn .45s cubic-bezier(.2,1.4,.4,1) both}
+html.dark .ancard{background:#161b22;box-shadow:0 10px 30px rgba(0,0,0,.4),0 0 0 2px #a16207 inset}
+@keyframes anIn{from{transform:translateY(18px) scale(.94);opacity:0}to{transform:none;opacity:1}}
+.antop{font-family:var(--gf,inherit);font-size:13px;color:#b45309;font-weight:800;display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.annew{background:#ef4444;color:#fff;border-radius:99px;padding:1px 7px;font-size:11px}
+.anpre{background:#e5e7eb;color:#4b5563;border-radius:99px;padding:1px 7px;font-size:11px;font-weight:700}html.dark .anpre{background:#30363d;color:#c9d1d9}
+.anp{font-family:var(--gf,inherit);font-size:24px;font-weight:900;margin:8px 0 6px;color:var(--ink)}
+.ant{font-family:var(--bf,inherit);font-size:17px;line-height:1.6;color:var(--ink);word-break:keep-all}
+.ans{margin-top:12px;font-size:12px;color:var(--sub)}
+.anbar{width:180px;height:6px;border-radius:99px;background:#e5e7eb;overflow:hidden;margin:18px 0 8px}html.dark .anbar{background:#30363d}
+.anbar i{display:block;height:100%;width:100%;background:#f59e0b;border-radius:99px;transform-origin:left;transform:scaleX(0);animation:anBar 4s linear forwards}
+@keyframes anBar{to{transform:scaleX(1)}}
+.anskip{font-size:12px;color:var(--sub)}
+.anfin{width:92px;height:92px;margin-top:10px}
+.anls{display:flex;flex-direction:column;gap:10px;max-height:60vh;overflow:auto}
+.anit{background:var(--card,#fff);border-radius:14px;padding:12px 14px;box-shadow:0 0 0 1.5px #fde68a inset}html.dark .anit{box-shadow:0 0 0 1.5px #a16207 inset}
+.anit .anp{font-size:16px;margin:0 0 4px}.anit .ant{font-size:14px}.anit .ans{margin-top:6px}
+.anit.lock{box-shadow:0 0 0 1.5px #e5e7eb inset;opacity:.75}html.dark .anit.lock{box-shadow:0 0 0 1.5px #30363d inset}
+@media (prefers-reduced-motion:reduce){.ancard{animation:none}.anbar i{animation:none;width:100%}}
+</style>
 <script>navigator.serviceWorker.register("sw.js");</script>
 </body>
 </html>

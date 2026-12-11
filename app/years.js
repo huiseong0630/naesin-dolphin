@@ -107,12 +107,17 @@ var EV=[
 ["s43",1950,6,"6·25 전쟁 발발"]
 ];
 /* 2.10.1 섹션 재구성: 예전 06~15 단원 사건은 연도로 시대별 파트(p1~p5)에 */
+/* 2.17.2.t3: 섹션 1(17·18·19)은 한국사 새 과정(HK2 지식 그래프의 연도)으로 대체 */
+EV=EV.filter(function(e){return !/^(17|18|19|01|02|02b|03|04|05)$/.test(e[0]);});
+if(typeof HK2KB!=="undefined"){HK2KB.C.forEach(function(c){var y=HK2KB.Y[c[0]];if(!y||/인물|장소|주장|학문|구호|종교|직위|세력/.test(c[2]))return;var m=Math.round((y%1)*100);EV.push(["h"+c[3].replace("-",""),Math.floor(y),m||0,c[1]]);});}
 EV.forEach(function(e){if(/^(06|07|08|09|10|11|12|13|14|15)$/.test(e[0])){var y=e[1]+(e[2]||0)/12;e[0]=y<1960.5?"p1":y<1972.7?"p2":y<1979.95?"p3":y<1987.9?"p4":"p5";}});
+/* 2.17.2.t4: 1987년 전(p1~p4)도 새 과정(h21~h27)으로 */
+EV=EV.filter(function(e){return !/^p[1-5]$/.test(e[0]);});
 var EVC={};EV.forEach(function(e){if(!EVC[e[3]])EVC[e[3]]={};if(e[4])EVC[e[3]][e[4]]=1;});
 function evPool(units){var seen={},out=[];EV.forEach(function(e){if(units.indexOf(e[0])<0)return;var k=e[3];if(seen[k])return;seen[k]=1;out.push({y:e[1],m:e[2],t:e[3],c:EVC[k],u:e[0]});});return out;}
 function evSameChain(a,b){for(var k in a.c)if(b.c[k])return true;return false;}
 /* 2.14.2.t10 같은 해 사건: 인과 묶음이면 같이. 현대사(섹션 3)는 달이 1달 이상 차이 나면 같이 내도 됨(희성) */
-function evModern(u){var x=typeof unitOf==="function"&&unitOf(u);return !!(x&&x.sec===3);}
+function evModern(u){var x=typeof unitOf==="function"&&unitOf(u);return !!(x&&x.sec>=2&&!/^h1/.test(u));}
 function evOk(sel,e){for(var i=0;i<sel.length;i++){var s=sel[i];if(s.t===e.t)return false;if(s.y===e.y&&!evSameChain(s,e)&&!(evModern(s.u)&&evModern(e.u)&&s.m>=1&&e.m>=1&&Math.abs(s.m-e.m)>=1))return false;}return true;}
 function evPick(units,n){var p=evPool(units),best=[];for(var tr=0;tr<30;tr++){var a=p.slice().sort(function(){return Math.random()-.5;}),sel=[];a.forEach(function(e){if(sel.length<n&&evOk(sel,e))sel.push(e);});if(sel.length>best.length)best=sel;if(best.length>=n)break;}
  return best.sort(function(a,b){return a.y-b.y||a.m-b.m;});}
@@ -130,7 +135,7 @@ BANK=BANK.filter(function(x){if(/^s/.test(x.u)||x.fam||/^[vr][123]$/.test(x.u)||
  Object.keys(us).forEach(function(u){var p=evPool([u]);if(p.length<4)return;
   var big=p.length>=6;
   [["ord",1,4],["ord",1,4],["tl",1,4],["tl",1,4]].concat(big?[["ord",2,5],["tl",2,5]]:[]).forEach(function(c,i){
-   BANK.push({u:u,t:c[0]==="tl"?"tl":"order",gen:c[0],lv:c[1],n:c[2],q:"📅 연도 순서 문제 #"+(i+1)+" (매번 랜덤)",it:[],ev:[],e:""});});});})();
+   BANK.push({u:u,t:c[0]==="tl"?"tl":"order",gen:c[0],lv:c[1],n:c[2],q:"📅 연도 순서 문제 #"+(i+1)+" (매번 랜덤)",it:[],ev:[],e:"",stp:/^h\d\d$/.test(u)?(c[1]>=2?"gh":"g"):undefined,sf:/^h\d\d$/.test(u)?"yr:"+u+":"+i:undefined});});});})();
 
 /* 정답 종류 표시 */
 var AKIND={"인물":"김원봉|양세봉|여운형|이시영|애치슨|카렐 바사크|몽테스키외|막스 베버|하이에크",

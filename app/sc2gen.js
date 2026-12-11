@@ -5,7 +5,7 @@
  *  → 앱 '시험 범위 밖 개념': kc에 있으면 문제 제외, kn에만 있으면 그 보기·항목만 뺌.
  * SC2.make(part, seed) · SC2.audit(item) · SC2.diff(item) · SC2.builders
  */
-var SC2 = (function (KB) {
+function SC2ENG(KB) {
   "use strict";
   /* ---------- 기초 ---------- */
   function rng(seed) { var a = seed >>> 0; return function () { a = (a + 0x6D2B79F5) | 0; var t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
@@ -94,7 +94,7 @@ var SC2 = (function (KB) {
   function nm(id) { return CI[id] ? CI[id].n : id; }
 
   /* 같은 종류 오답 개념 고르기: 같은 종류(k) + 같은 섹션 → 같은 묶음(g) 먼저 */
-  var KREL = { "발전": ["에너지원"], "에너지원": ["발전"], "장치": ["기술"], "기술": ["장치", "검사"], "검사": ["기술"], "협약": ["기술"], "인물": [] };
+  var KREL = { "발전": ["에너지원"], "에너지원": ["발전"], "장치": ["기술"], "기술": ["장치", "검사"], "검사": ["기술"], "협약": ["기술"], "인물": [] }; if (KB.KREL) Object.keys(KB.KREL).forEach(function (k) { KREL[k] = (KREL[k] || []).concat(KB.KREL[k]); }); /* 2.17.2.t19 과목별 가까운 종류(같은 섹션 안에서만 오답 후보) */
   /* 혼동 가능성(희성, 2.17.1.t2): a의 정의를 보고 b를 골라도 말이 되면 true. ① b의 이름이 a 정의에 나옴 ② 상하위 관계 ③ a 정의의 낱말이 b의 정의·특징·현상에 거의 다 들어 있고, 빠진 낱말이 일반어·뜻이 같은 말뿐이며 반대말로 갈리지도 않음 */
   var CSYN = [["줄이", "감축", "줄여", "줄인"], ["약속", "협약", "협정", "의정서"], ["나라", "국가", "당사국"], ["전류", "전기"], ["변할", "변화", "변하"], ["흐르", "흐름", "흐르는"], ["만드", "만들", "생기", "생긴"], ["비율", "효율"]];
   var CGEN = { "여러": 1, "맺은": 1, "위해": 1, "위한": 1, "국제": 1, "모든": 1, "정도": 1, "현상": 1, "물질": 1, "방법": 1, "기술": 1, "일": 1, "것": 1, "주로": 1, "생물": 1, "말": 1 };
@@ -152,7 +152,7 @@ var SC2 = (function (KB) {
     jBlank(x); x.q = jFix(x.q); if (x.e) x.e = jFix(x.e); if (Array.isArray(x.o)) x.o = x.o.map(function (o) { return typeof o === "string" ? jFix(o) : o; }); if (Array.isArray(x.st)) x.st = x.st.map(jFix);
     x.q = qj(x.q); x.e = qj(x.e); if (x.st) x.st = x.st.map(qj).map(endDa); if (x.t === "ox" && x.q.indexOf("→") < 0) x.q = endDa(x.q); if (!x.fam) x.fam = x.gid === "bogi" ? "b:" + x.pt : x._calc ? (x.gid === "dataEff" || x.gid === "dataNeut" ? "d:" + x._calc.k.replace("data", "").toLowerCase() : "x:" + x.gid) : LASTFAM; x.form = x.gid;
     /* 글에 나오는데 태그가 없는 개념(설명 속 낱말 등)은 비핵심으로 + 보기마다 개념(이름이 안 보이는 설명 보기는 그 설명의 주인) */
-    var vis = [x.q, x.p, x.tb ? JSON.stringify(x.tb) : ""]; ["o", "it", "st"].forEach(function (k) { if (Array.isArray(x[k])) x[k].forEach(function (v) { vis.push(Array.isArray(v) ? v.join(" ") : String(v)); }); }); if (x.pairs) x.pairs.forEach(function (q) { vis.push(q.join(" ")); });
+    var vis = [x.q, x.p, x.tb ? JSON.stringify(x.tb) : "", x.talk ? x.talk.map(function (t) { return t[1]; }).join(" ") : ""]; ["o", "it", "st"].forEach(function (k) { if (Array.isArray(x[k])) x[k].forEach(function (v) { vis.push(Array.isArray(v) ? v.join(" ") : String(v)); }); }); if (x.pairs) x.pairs.forEach(function (q) { vis.push(q.join(" ")); });
     x._kn = x._kn.slice(); tagText(vis.join(" | ")).forEach(function (id) { if (x._kc.indexOf(id) < 0) x._kn.push(id); });
     if (Array.isArray(x.o)) x.okw = x.o.map(function (o) { var s = String(o), ids = tagText(s); var w = DOWN[nz(s)]; if (w && ids.indexOf(w) < 0) ids.unshift(w); return ids.map(nm); });
     x.kc = uniq(x._kc).map(nm); x.kn = uniq(x._kn.filter(function (k) { return x._kc.indexOf(k) < 0; })).map(nm);
@@ -298,8 +298,9 @@ var SC2 = (function (KB) {
     var a = fAns(f), w = pick(R, f[2].filter(function (z) { return z.split(" ").length <= 3; })), i = f[1].indexOf("[["), j = f[1].indexOf("]]"), rest = swapJosa(w, f[1].slice(j + 2)), st = f[1].slice(0, i) + "⟦" + w + "⟧" + rest, tt = toks(st);
     if (tt.w < 0 || a.split(" ").length > 3) return null; var x = mk("spot", p, "fSpot"); x.q = "틀린 부분을 찾아 고쳐 봐."; x.tk = tt.tk; x.w = tt.w; x.fix = a; x._kc = f[3].concat(tagText(fillF(f[1], a))); x._truth = { fSpot: [f[1], w] }; x.e = fillF(f[1], a); return x; };
   /* 개념 정의 빈칸 카드 */
+  function dCore(d) { d = String(d); if (/[다요]$/.test(d)) { var m = /^(.*?\S)(?:으로|로), [^,]*$/.exec(d); if (m && !/[다요]$/.test(m[1])) return m[1]; } return d; } /* 2.17.2.t19 '…맡았다를 ___라고 한다' 막기: 뒤에 붙은 설명절을 떼고 명사로 끝나는 앞부분만 */
   B.defCloze = function (R, p, W) { var ids = partC(p).filter(function (id) { return distractC(R, id, 3).length >= 3; }); var id = fpick(R, ids, function (i) { return "c:" + i; }, W); if (!id) return null;
-    var ds = distractC(R, id, 3, { lure: words(CI[id].d) }), x = mk("cloze", p, "defCloze"); x.q = DEFLIKE(CI[id].d) ? josa(CI[id].d, "을") + " " + BL + josaB("이라고") + " 한다." : josa(CI[id].d, "은") + " " + BL + josaB("이다") + "."; x.o = shuf(R, [CI[id].n].concat(ds.map(nm))); x.a = CI[id].n; x._kc = [id]; x._kn = ds; x._ans = id; x._ds = ds; x.e = CI[id].n + ": " + CI[id].d + "."; return x; };
+    var ds = distractC(R, id, 3, { lure: words(CI[id].d) }), x = mk("cloze", p, "defCloze"); var dc = dCore(CI[id].d); if (/[다요]$/.test(dc)) return null; x.q = DEFLIKE(dc) ? josa(dc, "을") + " " + BL + josaB("이라고") + " 한다." : josa(dc, "은") + " " + BL + josaB("이다") + "."; x.o = shuf(R, [CI[id].n].concat(ds.map(nm))); x.a = CI[id].n; x._kc = [id]; x._kn = ds; x._ans = id; x._ds = ds; x.e = CI[id].n + ": " + CI[id].d + "."; return x; };
   /* 과정 사슬 빈칸(문장 완성) */
   B.seqSlot = function (R, p, W) { var ss = seqs(p).filter(function (s) { return s.it.length >= 4; }); var S = fpick(R, ss, function (s) { return "s:" + s.id; }, W); if (!S) return null;
     var n = S.it.length, bi = shuf(R, S.it.map(function (z, i) { return i; })).slice(0, n >= 5 ? 3 : 2).sort(), other = [];
@@ -358,7 +359,7 @@ var SC2 = (function (KB) {
     return r; }
 
   /* ---------- 복습 변형 ---------- */
-  var FORMS = { "c": ["defMcq", "nameMcq", "defOx", "defCloze", "bogiF"], "t": ["tab", "tabR", "tabOx", "tabCloze", "tabSpot", "bogiF"], "tt": ["tabMatch", "tabSlot"], "s": ["order", "next", "prev", "seqSlot"], "k": ["drag", "klsMcq", "klsNeg", "klsOx", "bogiF"], "f": ["fCloze", "fOx", "bogiF"], /* 빈칸 문장 틀린 곳 찾기(fSpot)는 다른 자리를 고쳐도 맞는지 자동 확인이 안 돼 꺼 둠 */ "b": ["bogi"], "m": ["defMatch"] };
+  var FORMS = { "c": ["defMcq", "nameMcq", "defOx", "defCloze", "bogiF"], "t": ["tab", "tabR", "tabOx", "tabCloze", "tabSpot", "bogiF"], "tt": ["tabMatch", "tabSlot"], "s": ["order", "next", "prev", "seqSlot"], "k": ["drag", "klsMcq", "klsNeg", "klsOx", "bogiF"], "f": ["fCloze", "fOx", "bogiF"], /* 빈칸 문장 틀린 곳 찾기(fSpot)는 다른 자리를 고쳐도 맞는지 자동 확인이 안 돼 꺼 둠 */ "b": ["bogi"], "m": ["defMatch"], "yr": ["yrMatch", "yrEdge", "decDrag"], "cm": ["causeMatch"], "mp": ["mapPick", "mapWhat"], "era": ["sceneEra"] }; FORMS.c.push("scene", "sceneDef", "talk", "sceneBogi"); FORMS.c.push("clue");
   function sigOf(x) { var o = x.o ? x.o.slice().sort() : x.it ? x.it : x.pairs ? x.pairs.map(String) : x.st || x.r || x.tk || []; return x.gid + "|" + nz(x.q) + "|" + nz(JSON.stringify(o)) + "|" + JSON.stringify(x.a); }
   function famsOf(p) { var seen = {}; for (var s = 1; s < 400; s++) { var x = make(p, 9e6 + s); if (x) seen[x.fam] = 1; } return Object.keys(seen); }
   /* hist: 같은 묶음에서 이미 본 문제들 [{form, a, sig, o}] → 다른 형태·반대 참/거짓·다른 오답으로 새 문제 */
@@ -381,9 +382,15 @@ var SC2 = (function (KB) {
   /* ---------- 개념학습(카드 수집식) — 한국사 개념학습 방식 ----------
    * 개념마다: ✨ 새 개념 고르기(설명 보고 이름) → 📖 카드(보관소에 저장) → 연습 1문제 → (있으면) 🔗 연결고리 과정 문제.
    * 순서: 설명에 다른 개념이 나오면 그 개념 먼저(도미노) → 쉬운 수준 → 교과서 앞쪽.  레슨마다 개념 4개 + 마무리 짝 맞추기. */
-  var KD = { "개념": "c", "현상": "e", "물질": "m", "장치": "t", "기술": "t", "검사": "t", "법칙": "l", "생물": "b", "시대": "y", "인물": "p", "에너지": "n", "에너지원": "n", "발전": "n", "협약": "d" };
+  var KD = KB.KD || { "개념": "c", "현상": "e", "물질": "m", "장치": "t", "기술": "t", "검사": "t", "법칙": "l", "생물": "b", "시대": "y", "인물": "p", "에너지": "n", "에너지원": "n", "발전": "n", "협약": "d" };
   function cgOrder(p) { var ids = partC(p).filter(function (id) { return !(CI[id].pg.length === 0 && CI[id].lv >= 3 && !CI[id].al.length && false); }), done = [], left = ids.slice();
-    left.sort(function (a, b) { return CI[a].lv - CI[b].lv || ((CI[a].pg[0] || 999) - (CI[b].pg[0] || 999)); });
+    if (KB.Y) { /* 한국사: 시간 순서(연도 → 설명 속 연도 → 이 개념을 언급한 다른 개념의 연도 → 맨 뒤) */
+      var yk = {}; left.forEach(function (id) { var y = KB.Y[id]; if (!y) { var m = String(CI[id].d).match(/(1[89]\d\d|20\d\d)년/); if (m) y = +m[1]; }
+        if (!y) ids.forEach(function (o) { if (o !== id && KB.Y[o] && tagText(CI[o].d).indexOf(id) >= 0 && (!y || KB.Y[o] < y)) y = KB.Y[o]; });
+        yk[id] = y || 9999; });
+      left.sort(function (a, b) { return yk[a] - yk[b] || CI[a].lv - CI[b].lv; }); }
+    else left.sort(function (a, b) { return CI[a].lv - CI[b].lv || ((CI[a].pg[0] || 999) - (CI[b].pg[0] || 999)); });
+    if (KB.Y) return left;
     while (left.length) { var k = 0; for (; k < left.length; k++) { var need = tagText(CI[left[k]].d).filter(function (q) { return q !== left[k] && left.indexOf(q) >= 0; }); if (!need.length) break; } if (k >= left.length) k = 0; done.push(left.splice(k, 1)[0]); }
     return done; }
   function okFact(s, known) { return tagText(s).every(function (q) { return known[q] || CI[q].p !== CI[known._me].p; }); }
@@ -412,24 +419,24 @@ var SC2 = (function (KB) {
     facts = uniq(facts.map(qj)).filter(function (s) { return nz(s) !== nz(c.d) && (!known || okFact(s.replace(/【|】/g, ""), known)); }); facts = facts.filter(function (s, i) { return !facts.slice(0, i).some(function (t) { return simF(s, t); }); }).slice(0, 3).map(function (s) { return s.replace(/【|】/g, ""); });
     var wd = words(c.d), tw = Object.keys(CI).filter(function (q) { return q !== id && CI[q].g === c.g && CI[q].k === c.k && CI[q].p === c.p && (!known || known[q]); }).map(function (q) { return [q, words(CI[q].d).filter(function (w) { return wd.indexOf(w) >= 0; }).length]; }).filter(function (z) { return z[1] >= 2; }).sort(function (a, b) { return b[1] - a[1]; }).map(function (z) { return z[0]; })[0];
     var dg = dgOf(id); if (dg) facts = facts.filter(function (f) { return !/ 순서: | 과정 중: /.test(f); });
-    return { t: "learn", dt: 1, kd: KD[c.k] || "c", w: c.n, d: c.d, facts: facts, dg: dg, ex: tw ? "헷갈리지 말기 · " + CI[tw].n + ": " + CI[tw].d : "", yr: "", ckey: "sc|" + id, cid: id }; }
-  function cgPath(p, seed) { var R = rng(seed || 12345), ord = cgOrder(p), known = {}, lessons = [], cur = [], cnt = 0, usedSeq = {};
-    function wrap(x, id, tag) { if (!x) return null; x.fam = x.fam || LASTFAM; finalize(x); if (audit(x).length) return null; var ez = easy(x).filter(function (e) { return !(tag === "nw" && /^EZ5/.test(e)); }); if (ez.length) return null; x.cg = 1; if (tag) x[tag] = id ? CI[id].n : 1; return x; }
+    return { t: "learn", dt: 1, kd: KD[c.k] || "c", w: c.n, d: c.d, facts: facts, dg: dg, ex: tw ? "헷갈리지 말기 · " + CI[tw].n + ": " + CI[tw].d : "", yr: KB.Y && KB.Y[id] ? (Math.floor(KB.Y[id]) + "년" + (Math.round((KB.Y[id] % 1) * 100) ? " " + Math.round((KB.Y[id] % 1) * 100) + "월" : "")) : "", yy: KB.Y && KB.Y[id] || 0, ckey: (KB.CK || "sc") + "|" + id, cid: id }; }
+  function cgPath(p, seed) { var R = rng(seed || 12345), ord = cgOrder(p), known = {}, lessons = [], cur = [], cnt = 0, usedSeq = {}, pend = null;
+    function wrap(x, id, tag) { if (!x) return null; x.fam = x.fam || LASTFAM; finalize(x); if (audit(x).length) return null; var ez = easy(x).filter(function (e) { return !(tag === "nw" && /^EZ[25]/.test(e)); }); /* 2.17.2.t19 처음 만나는 개념 고르기는 설명 속 낱말이 힌트가 돼도 됨(감으로 골라 보는 문제) */ if (ez.length) return null; x.cg = 1; if (tag) x[tag] = id ? CI[id].n : 1; return x; }
     ord.forEach(function (id, n) { known._me = id;
       var first = null; for (var t = 0; t < 8 && !first; t++) { var z = B.nameMcq(rng(seed + n * 101 + t), p, { fam: "c:" + id, pref: Object.keys(known).filter(function (q) { return CI[q]; }) }); if (z) first = wrap(z, id, "nw"); }
       known[id] = 1; var cd = card(id, known);
-      if (first) cur.push(first); else cd.lh0 = 1; cur.push(cd);
+      if (first) cur.push(first); else cd.lh0 = 1; cur.push(cd); if (pend) { cur.push(pend); pend = null; }
       /* 2.17.1.t13 카드 다음 연습: 정의를 또 베끼지 않게 카드 '알아 두기' 사실(표·사실 문장)로 먼저 묻고, 그 사실은 카드에 꼭 보이게 함. 정의 문제는 사실이 없을 때만 */
       var prac = null, forms = shuf(R, ["tabOx", "tabCloze", "fCloze", "fOx"]).concat(shuf(R, ["defOx", "defCloze"])); for (var f = 0; f < forms.length && !prac; f++) for (var t2 = 0; t2 < 6 && !prac; t2++) { var fam = forms[f].indexOf("def") === 0 ? "c:" + id : null, fn = B[forms[f]], w;
         if (fam) w = fn(rng(seed * 7 + n * 13 + t2), p, { fam: fam }); else if (forms[f][0] === "f") { var fl = []; KB.F.forEach(function (F, fi) { if (F[0] === p && F[3][0] === id) fl.push("f:" + fi); }); if (!fl.length) continue; w = fn(rng(seed * 11 + n * 17 + t2), p, { fam: pick(R, fl) }); } else { var cells = []; KB.T.forEach(function (T) { if (T.p !== p) return; T.rows.forEach(function (r, ri) { if (r.c === id) Object.keys(T.cols).forEach(function (k) { cells.push("t:" + T.id + ":" + ri + ":" + k); }); }); }); if (!cells.length) continue; w = fn(rng(seed * 11 + n * 17 + t2), p, { fam: pick(R, cells) }); }
         if (w && !(w.t === "mcq" && w.o.some(function (o) { var q = idOf(o); return q && !known[q] && CI[q].p === p; })) && tagText(w.q).every(function (q) { return known[q] || CI[q].p !== p; })) prac = wrap(w); }
-      if (prac) { if (prac.e && prac.gid && prac.gid.indexOf("def") !== 0) { var pe = prac.e.replace(/^\[[^\]]*\]\s*/, ""); if (!cd.facts.some(function (z) { return nz(z) === nz(pe); })) { cd.facts = [pe].concat(cd.facts.filter(function (z) { return !simF(z, pe); })).slice(0, 3); } } cur.push(prac); }
+      if (prac) { if (prac.e && prac.gid && prac.gid.indexOf("def") !== 0) { var pe = prac.e.replace(/^\[[^\]]*\]\s*/, ""); if (!cd.facts.some(function (z) { return nz(z) === nz(pe); })) { cd.facts = [pe].concat(cd.facts.filter(function (z) { return !simF(z, pe); })).slice(0, 3); } } if (prac.gid && prac.gid.indexOf("def") === 0) pend = prac; else cur.push(prac); } /* 2.17.2.t19 정의를 묻는 연습은 카드 바로 뒤에 두면 방금 본 문장 베끼기라, 다음 개념 카드 뒤로 미룸(한 번 잊었다 떠올리기) */
       /* 2.17.1.t13 리듬: 개념 3개마다 방금 모은 카드 3장 짝 맞추기(레슨 끝 짝 맞추기와 겹치지 않게 레슨 중간에만) */
       var nIn = cur.filter(function (z) { return z.t === "learn"; }).length; if (nIn % 3 === 0 && n < ord.length - 2) { var mi = cur.filter(function (z) { return z.t === "learn" && z.cid; }).slice(-3).map(function (z) { return z.cid; }); if (mi.length === 3 && mi.every(function (a) { return mi.every(function (b) { return a === b || (!confus(a, b) && !confus(b, a)); }); })) cur.push({ t: "match", q: "방금 모은 카드 3장의 이름과 설명을 짝지어 봐.", pairs: mi.map(function (q) { return [CI[q].n, CI[q].d]; }), kc: [], kn: mi.map(nm), cg: 1, fam: "m:" + p, form: "cgMatch", gid: "cgMatch", e: mi.map(function (q) { return CI[q].n + ": " + CI[q].d; }).join(" / ") }); }
       /* 연결고리: 이 개념이 들어간 과정을 이번에 처음 다 배웠으면 과정 문제 */
       seqs(p).forEach(function (S) { if (usedSeq[S.id] || S.kw.indexOf(id) < 0) return; if (!S.kw.every(function (q) { return known[q] || !CI[q] || CI[q].p !== p; })) return; usedSeq[S.id] = 1;
         var lk = null; for (var t3 = 0; t3 < 6 && !lk; t3++) { var g = S.c ? pick(R, [B.prev, B.next, B.order]) : pick(R, [B.order, B.next]); lk = wrap(g(rng(seed * 3 + n * 29 + t3), p, { fam: "s:" + S.id })); } if (lk) { lk.lk = 1; cur.push(lk); } });
-      cnt++; var qn = cur.filter(function (z) { return z.t !== "learn"; }).length, rem = ord.length - 1 - n; if ((qn >= 11 && rem >= 3) || n === ord.length - 1) { var ids = ord.slice(n + 1 - cnt, n + 1).slice(-5), kp = []; ids.forEach(function (q) { if (kp.every(function (k) { return !confus(k, q) && !confus(q, k); })) kp.push(q); }); ids = kp; cnt = 0; var have = {}; cur.forEach(function (z) { if (z.sig) have[z.sig] = 1; }); for (var xt = 0; xt < 30 && cur.filter(function (z) { return z.t !== "learn"; }).length < 10; xt++) { var cid = pick(R, ids), fm = pick(R, ["defOx", "defCloze", "defMcq", "bogiF"]), ex = wrap(B[fm](rng(seed * 13 + n * 7 + xt), p, { fam: "c:" + cid })); if (ex && !have[ex.sig]) { have[ex.sig] = 1; cur.push(ex); } }
+      cnt++; var qn = cur.filter(function (z) { return z.t !== "learn"; }).length, rem = ord.length - 1 - n; if ((qn >= 11 && rem >= 3) || n === ord.length - 1) { if (pend) { cur.push(pend); pend = null; } var ids = ord.slice(n + 1 - cnt, n + 1).slice(-5), kp = []; ids.forEach(function (q) { if (kp.every(function (k) { return !confus(k, q) && !confus(q, k); })) kp.push(q); }); ids = kp; cnt = 0; var have = {}; cur.forEach(function (z) { if (z.sig) have[z.sig] = 1; }); for (var xt = 0; xt < 30 && cur.filter(function (z) { return z.t !== "learn"; }).length < 10; xt++) { var cid = pick(R, ids), fm = pick(R, ["defOx", "defCloze", "defMcq", "bogiF"]), ex = wrap(B[fm](rng(seed * 13 + n * 7 + xt), p, { fam: "c:" + cid })); if (ex && !have[ex.sig]) { have[ex.sig] = 1; cur.push(ex); } }
         if (ids.length >= 3) cur.push({ t: "match", q: "이번에 모은 카드의 이름과 설명을 짝지어 봐.", pairs: ids.map(function (q) { return [CI[q].n, CI[q].d]; }), kc: [], kn: ids.map(nm), cg: 1, fam: "m:" + p, form: "cgMatch", gid: "cgMatch", e: ids.map(function (q) { return CI[q].n + ": " + CI[q].d; }).join(" / ") }); lessons.push(cur); cur = []; } });
     return lessons; }
   /* ---------- 계산·규칙 ---------- */
@@ -844,12 +851,118 @@ var SC2 = (function (KB) {
     Object.keys(KB.DG).forEach(function (k) { var o = KB.DG[k]; if (o === g) return; o.n.forEach(function (z) { var t = dgClean(z[3]); if (t.length >= 4 && t.length <= 26 && !/=|→/.test(t) && mine.indexOf(nz(t)) < 0) pool.push({ t: t, s: sec(o.p) === sec(p) ? 0 : 1 }); }); });
     pool = shuf(R, pool).sort(function (a, b) { return a.s - b.s; }); var ds = uniq(pool.map(function (z) { return z.t; })).slice(0, 3); if (ds.length < 3) return null;
     var x = mk("mcq", p, "dgFill"); x.q = "도식의 (가)에 들어갈 알맞은 내용은?"; setMcq(x, R, ans, ds); x.dg = dgMask(g, bl, ["(가)"]); x._kc = (g.n[bl[0]][4] || []).slice(); x._own = 1; x.fam = "x:dgFill:" + g.id; x.e = "(가)는 '" + ans + "'야. 앞뒤 칸과 화살표를 이어 읽으면 흐름이 맞아."; x.steps = 2; return x; };
-  var HW = { hVar: 2, hRes: 2, hMid: 1.5, hBogi: 3, hPick: 1, hNeut2: 1, hEff2: 1, hCombo: 2, hSeqNeg: 1.5, hIon: 6, hIdent: 3, hEl: 6, hInd: 6, hStr: 6, hFl: 5, hFw: 6, hPy: 6, hLs: 6, hEn: 5, hFus: 6, hSunL: 5, hDis: 6, hEdg: 5, hBud: 5, hBox: 5, hCo2: 5, hDg: 2 };
+  /* ---------- 2.17.2.t4 한국사 시기 판단(KB.Y가 있을 때만): 사건 4개의 앞뒤·기준 연도 ㄱㄴㄷㄹ / 두 사건 사이에 있었던 일 ---------- */
+  var YK = /^(사건|운동|전투|피해|문서|법령|조약|회의|개헌|선거|정책)$/;
+  function yEv(p) { if (!KB.Y) return []; var s = sec(p); return KB.C.filter(function (c) { var y = KB.Y[c[0]]; return y && sec(c[3]) === s && YK.test(c[2]) && c[3] <= p; }).map(function (c) { return c[0]; }); }
+  function yI(id) { return Math.floor(KB.Y[id]); }
+  function qn(id) { return "'" + CI[id].n + "'"; }
+  var YAN = { "1": [1919, 1926, 1931, 1937, 1941], "2": [1948, 1950, 1953, 1960, 1961, 1972, 1979, 1980, 1987], "3": [1991, 1993, 1997, 2000, 2007, 2017] };
+  HM.hYr = function (m) { var F = [], ids = m.ids; ids.forEach(function (a) { ids.forEach(function (b) { if (a === b || yI(a) === yI(b)) return; var v = yI(a) < yI(b), k = [a, b].sort().join("|");
+      F.push({ k: k, s: qn(a) + (batchim(CI[a].n) ? "은" : "는") + " " + qn(b) + "보다 앞선 일이다.", v: v, w: CI[a].n + " " + yI(a) + "년, " + CI[b].n + " " + yI(b) + "년이야." }); }); });
+    (YAN[sec(CI[ids[0]].p)] || []).forEach(function (Y0) { ids.forEach(function (a) { if (yI(a) === Y0) return; var v = yI(a) > Y0;
+      F.push({ k: "an|" + a, s: qn(a) + (batchim(CI[a].n) ? "은" : "는") + " " + Y0 + "년보다 뒤의 일이다.", v: v, w: CI[a].n + "은(는) " + yI(a) + "년의 일이야." }); }); });
+    return F; };
+  H.hYr = function (R, p) { if (!KB.Y) return null; var pool = yEv(p), mine = pool.filter(function (id) { return CI[id].p === p; }); if (mine.length < 2 || pool.length < 4) return null;
+    for (var t = 0; t < 20; t++) { var ids = shuf(R, mine).slice(0, 2); shuf(R, pool).forEach(function (id) { if (ids.length < 4 && ids.indexOf(id) < 0 && ids.every(function (q) { return !confus(q, id) && !confus(id, q); })) ids.push(id); }); if (ids.length < 4) continue;
+      var ys = ids.map(yI); if (uniq(ys.map(String)).length < 3) continue; var prm = { ids: ids }, x = hBog(R, p, "hYr", "다음 사건들의 시기에 대한 설명으로", HM.hYr(prm), 4, prm, ids); if (x) { LASTFAM = "h:yr:" + ids.slice().sort().join(","); x.e = ids.map(function (id) { return CI[id].n + "(" + yI(id) + ")"; }).join(" · ") + " — " + x.e; return x; } }
+    return null; };
+  H.hBet = function (R, p) { if (!KB.Y) return null; var pool = yEv(p); if (pool.length < 6) return null;
+    for (var t = 0; t < 30; t++) { var a = pick(R, pool), b = pick(R, pool), ya = yI(a), yb = yI(b); if (yb - ya < 3) continue;
+      var mid = pool.filter(function (q) { return yI(q) > ya && yI(q) < yb && CI[q].p === p; }), out = pool.filter(function (q) { return (yI(q) < ya || yI(q) > yb) && q !== a && q !== b; }); if (!mid.length || out.length < 3) continue;
+      var ans = pick(R, mid), ds = shuf(R, out).sort(function (u, v) { var du = Math.min(Math.abs(yI(u) - ya), Math.abs(yI(u) - yb)), dv = Math.min(Math.abs(yI(v) - ya), Math.abs(yI(v) - yb)); return du - dv; }).filter(function (q) { return !confus(q, ans) && !confus(ans, q); }).slice(0, 3); if (ds.length < 3) continue;
+      var x = mk("mcq", p, "hBet"); LASTFAM = "h:bet:" + a + ":" + b; x.q = qn(a) + "(" + ya + "년)부터 " + qn(b) + "(" + yb + "년)까지, 그 사이에 있었던 일은?"; x.tlv = [[ya, CI[a].n], [yb, CI[b].n]]; setMcq(x, R, CI[ans].n, ds.map(function (q) { return CI[q].n; }));
+      x._kc = [ans]; x._imp = [ans]; x._kn = ds.concat([a, b]); x._truth = { bet: [a, b, ans] }; x.e = CI[ans].n + "은(는) " + yI(ans) + "년. 다른 보기: " + ds.map(function (q) { return CI[q].n + " " + yI(q); }).join(", "); x.ed = [CI[ans].n + " " + yI(ans) + "년 → " + ya + "~" + yb + "년 사이"].concat(ds.map(function (q) { return CI[q].n + " " + yI(q) + "년 → 범위 밖"; })); x.steps = 4; return x; }
+    return null; };
+  var HW = { hVar: 2, hRes: 2, hMid: 1.5, hBogi: 3, hPick: 1, hNeut2: 1, hEff2: 1, hCombo: 2, hSeqNeg: 1.5, hIon: 6, hIdent: 3, hEl: 6, hInd: 6, hStr: 6, hFl: 5, hFw: 6, hPy: 6, hLs: 6, hEn: 5, hFus: 6, hSunL: 5, hDis: 6, hEdg: 5, hBud: 5, hBox: 5, hCo2: 5, hDg: 2 }; if (KB.HIST) { HW.hYr = 4; HW.hBet = 3; }
   function makeHard(p, seed) { var R = rng(seed), names = Object.keys(HW);
     for (var tries = 0; tries < 30; tries++) { var tot = 0; names.forEach(function (n) { tot += HW[n]; }); var r = R() * tot, i; for (i = 0; i < names.length; i++) { r -= HW[names[i]]; if (r <= 0) break; } var k = names[Math.min(i, names.length - 1)];
       LASTFAM = null; var x = H[k](R, p); if (!x) continue; finalize(x); x.fam = LASTFAM || x.fam; x.hard = 1; if (easy(x).length || audit(x).length) continue; x.seed = seed; return x; }
     return null; }
-  var W = { defMcq: 3, nameMcq: 3, defOx: 2, defMatch: 1, tab: 4, tabR: 3, tabOx: 3, tabCloze: 3, tabMatch: 2, order: 2, next: 2, drag: 2, klsMcq: 2, klsNeg: 1.5, klsOx: 1.5, fCloze: 3, fOx: 2.5, bogi: 2, calc: 2.5, tabSpot: 2.5, defCloze: 2, seqSlot: 2, prev: 1.5, tabSlot: 2, dataEff: 1.5, dataNeut: 1.5, dgFill: 1.5 };
+  /* ---------- 2.17.2.t7 문제 유형 더하기: 단서 추론·원인 결과 짝·연도 짝·가장 먼저/나중·연대 나누기 ---------- */
+  function fClue(id) { var n = CI[id].n; return KB.F.filter(function (f) { return f[3].indexOf(id) >= 0; }).map(function (f) { return f[1].replace(/\[\[|\]\]/g, ""); }).filter(function (t) { return t.indexOf(n) >= 0 && t.split(n).length === 2; }).map(function (t) { var JM = { "를": "을", "가": "이", "는": "은", "와": "과", "로": "으로", "를 ": "을 " }; return t.replace(new RegExp(n.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "(을|를|이|가|은|는|과|와|으로|로)?"), function (m0, j) { return "이것" + (j ? (JM[j] || j) : ""); }).replace(/이것라고/g, "이것이라고").replace(/이것라는/g, "이것이라는"); }); }
+  B.clue = function (R, p, W) { var ids = partC(p).filter(function (id) { return fClue(id).length && distractC(R, id, 3).length >= 3; }); if (!ids.length) return null;
+    var id = fpick(R, ids, function (i) { return "c:" + i; }, W); if (!id) return null; var ds = distractC(R, id, 3); if (ds.length < 3) return null;
+    var rows = [], fc = shuf(R, fClue(id)); if (KB.Y && KB.Y[id]) rows.push(["시기", Math.floor(KB.Y[id]) + "년 무렵"]); rows.push(["단서", fc[0]]); if (fc[1]) rows.push(["단서", fc[1]]);
+    var bad = ds.some(function (d) { return rows.some(function (r) { return r[1].indexOf(CI[d].n) >= 0; }); }); if (bad) return null;
+    var x = mk("mcq", p, "clue"); x.q = "다음 단서가 모두 가리키는 것은?"; x.tb = [["구분", "내용"]].concat(rows); setMcq(x, R, CI[id].n, ds.map(function (d) { return CI[d].n; }));
+    x._kc = [id]; x._kn = ds; x._ans = id; x._ds = ds; x.e = CI[id].n + ": " + CI[id].d + "."; return x; };
+  B.causeMatch = function (R, p, W) { var ch = KB.S.filter(function (s) { return sec(s.p) === sec(p) && s.c && !s.cyc && s.it.length >= 3; }); if (ch.length < 3) return null;
+    var pk = shuf(R, ch).slice(0, 4), pairs = [], seen = {}; pk.forEach(function (S) { var i = Math.floor(R() * (S.it.length - 1)), a = S.it[i], b = S.it[i + 1]; if (seen[nz(a)] || seen[nz(b)]) return; seen[nz(a)] = seen[nz(b)] = 1; pairs.push([a, b, S]); });
+    if (pairs.length < 3 || !pairs.some(function (q) { return q[2].p === p; })) return null;
+    LASTFAM = "cm:" + p; var x = mk("match", p, "causeMatch"); x.q = "앞의 일과 그 뒤에 이어진 일을 짝지어 봐."; x.pairs = pairs.map(function (q) { return [q[0], q[1]]; });
+    x._kc = []; x._kn = [].concat.apply([], pairs.map(function (q) { return tagText(q[0]).concat(tagText(q[1])); })); x.e = pairs.map(function (q) { return q[0] + " → " + q[1]; }).join(" / "); return x; };
+  function yPick(R, p, n, gap) { if (!KB.Y) return null; var pool = yEv(p); if (pool.length < n) return null; for (var t = 0; t < 12; t++) { var out = []; shuf(R, pool).forEach(function (id) { if (out.length < n && out.every(function (o) { return Math.abs(yI(o) - yI(id)) >= gap; })) out.push(id); }); if (out.length === n && out.some(function (id) { return CI[id].p === p; })) return out; } return null; }
+  B.yrMatch = function (R, p) { var ids = yPick(R, p, 4, 2); if (!ids) return null; LASTFAM = "yr:" + p; var x = mk("match", p, "yrMatch"); x.q = "사건과 일어난 해를 짝지어 봐."; x.pairs = ids.map(function (id) { return [CI[id].n, yI(id) + "년"]; }); x._kc = []; x._kn = ids; x.e = ids.map(function (id) { return CI[id].n + " " + yI(id); }).join(" / "); return x; };
+  B.yrEdge = function (R, p) { var ids = yPick(R, p, 4, 2); if (!ids) return null; var last = R() < 0.5, srt = ids.slice().sort(function (a, b) { return yI(a) - yI(b); }), ans = last ? srt[3] : srt[0];
+    LASTFAM = "yr:" + p; var x = mk("mcq", p, "yrEdge"); x.q = "다음 중 가장 " + (last ? "나중에" : "먼저") + " 있었던 일은?"; setMcq(x, R, CI[ans].n, ids.filter(function (i) { return i !== ans; }).map(function (i) { return CI[i].n; }));
+    x._kc = [ans]; x._kn = ids.filter(function (i) { return i !== ans; }); x._ans = ans; x.e = srt.map(function (id) { return CI[id].n + "(" + yI(id) + ")"; }).join(" → "); return x; };
+  B.decDrag = function (R, p) { if (!KB.Y) return null; var pool = yEv(p), by = {}; pool.forEach(function (id) { var d = Math.floor(yI(id) / 10) * 10; if (yI(id) % 10 === 0) return; (by[d] = by[d] || []).push(id); });
+    var ds = Object.keys(by).filter(function (d) { return by[d].length >= 2; }).map(Number).sort(); if (ds.length < 2) return null; var st = Math.floor(R() * (ds.length - 1)), pickD = ds.slice(st, st + (ds.length - st >= 3 && R() < 0.5 ? 3 : 2));
+    var it = [], c = []; pickD.forEach(function (d, j) { shuf(R, by[d]).slice(0, 3).forEach(function (id) { it.push(id); c.push(j); }); }); if (!it.some(function (id) { return CI[id].p === p; })) return null;
+    LASTFAM = "yr:" + p; var x = mk("drag", p, "decDrag"); x.q = "일어난 시기에 맞게 나누어 봐."; x.cat = pickD.map(function (d) { return d + "년대"; }); var ord = shuf(R, it.map(function (_, i) { return i; }));
+    x.it = ord.map(function (i) { return CI[it[i]].n; }); x.c = ord.map(function (i) { return c[i]; }); x._truth = { dec: ord.map(function (i) { return it[i]; }) }; x._kc = []; x._kn = it; x.e = it.map(function (id) { return CI[id].n + " " + yI(id); }).join(" / "); return x; };
+  /* ---------- 2.17.2.t11 지도 문제(희성: 지도로 직관적으로): KB.MAP[id]=[위도,경도] → 한반도/만주 지도에 (가)~(라) ---------- */
+  var MBB = { kr: [124.4, 130.9, 34.3, 42.6], mc: [122.5, 131.5, 40.3, 46.5] };
+  function mReg(id) { var c = KB.MAP && KB.MAP[id]; if (!c) return null; for (var k in MBB) { var b = MBB[k]; if (c[1] > b[0] + .15 && c[1] < b[1] - .15 && c[0] > b[2] + .1 && c[0] < b[3] - .1) return k; } return null; }
+  function mDist(a, b) { var A = KB.MAP[a], Bq = KB.MAP[b]; return Math.abs(A[0] - Bq[0]) + Math.abs(A[1] - Bq[1]) * .8; }
+  function mPool(p) { return Object.keys(KB.MAP || {}).filter(function (id) { return CI[id] && sec(CI[id].p) === sec(p) && mReg(id); }); }
+  var MLB = ["(가)", "(나)", "(다)", "(라)"];
+  B.mapPick = function (R, p, W) { var pool = mPool(p), mine = pool.filter(function (id) { return CI[id].p === p; }); if (!mine.length) return null;
+    var ans = fpick(R, mine, function (i) { return "mp:" + i; }, W) || mine[0], reg = mReg(ans), out = [ans];
+    shuf(R, pool).forEach(function (id) { if (out.length < 4 && mReg(id) === reg && out.every(function (o) { return mDist(o, id) >= .9; })) out.push(id); }); if (out.length < 3) return null;
+    var lb = shuf(R, out.map(function (_, i) { return i; })), pts = out.map(function (id, i) { var c = KB.MAP[id]; return [c[0], c[1], MLB[lb[i]]]; });
+    LASTFAM = "mp:" + ans; var x = mk("mcq", p, "mapPick"); x.q = "지도의 " + MLB[0] + "~" + MLB[out.length - 1] + " 중 「" + CI[ans].n + "」" + josa(CI[ans].n, "과").slice(CI[ans].n.length) + " 관련된 곳은?";
+    x.map = { map: reg, pts: pts }; x.o = MLB.slice(0, out.length); x.a = lb[0]; x._kc = [ans]; x._kn = out.slice(1); x._ans = ans;
+    x.e = out.map(function (id, i) { return MLB[lb[i]] + " " + CI[id].n; }).join(" / "); return x; };
+  B.mapWhat = function (R, p, W) { var pool = mPool(p), mine = pool.filter(function (id) { return CI[id].p === p; }); if (!mine.length) return null;
+    var ans = fpick(R, mine, function (i) { return "mp:" + i; }, W) || mine[0], reg = mReg(ans), ds = [];
+    shuf(R, pool).forEach(function (id) { if (ds.length < 3 && id !== ans && mDist(ans, id) >= 1.0 && ds.every(function (d) { return mDist(d, id) >= .3; })) ds.push(id); }); if (ds.length < 3) return null;
+    var c = KB.MAP[ans]; LASTFAM = "mp:" + ans; var x = mk("mcq", p, "mapWhat"); x.q = "지도의 (가)에서 있었던 일로 알맞은 것은?"; x.map = { map: reg, pts: [[c[0], c[1], "(가)"]] };
+    setMcq(x, R, CI[ans].n, ds.map(function (d) { return CI[d].n; })); x._kc = [ans]; x._kn = ds; x._ans = ans; x._ds = ds; x.e = "(가) = " + CI[ans].n + ". " + CI[ans].d + "."; return x; };
+  /* 장면 그림 보고 고르기(수능 사진 문항식, 2.17.2.t15) — 그림 = img/sc/<CK>_<id>.png */
+  var IMGS = {}; (KB.IMG || []).forEach(function (id) { if (CI[id]) IMGS[id] = 1; });
+  function imgSrc(id) { return "img/sc/" + (KB.CK || "sc") + "_" + id + ".png"; }
+  B.scene = function (R, p, W) { var ids = partC(p).filter(function (id) { return IMGS[id] && distractC(R, id, 3).length >= 3; }); if (!ids.length) return null;
+    var id = fpick(R, ids, function (i) { return "c:" + i; }, W); if (!id) return null; var ds = distractC(R, id, 3, { pref: W && W.pref }), x = mk("mcq", p, "scene");
+    x.q = KB.HIST ? "그림과 가장 관련 깊은 것은?" : "그림이 나타내는 것으로 가장 알맞은 것은?"; x.img = imgSrc(id); setMcq(x, R, CI[id].n, ds.map(nm)); x._kc = [id]; x._kn = ds; x._ans = id; x._ds = ds;
+    x.e = "그림은 「" + CI[id].n + "」 장면이야. " + CI[id].n + ": " + CI[id].d + "."; return x; };
+  /* 그림 + 설명 고르기: 그림 속 개념의 설명으로 옳은 것 */
+  B.sceneDef = function (R, p, W) { var ids = partC(p).filter(function (id) { return IMGS[id] && distractC(R, id, 3).length >= 3; }); if (!ids.length) return null;
+    var id = fpick(R, ids, function (i) { return "c:" + i; }, W); if (!id) return null; var ds = distractC(R, id, 3), x = mk("mcq", p, "sceneDef");
+    x.q = "그림이 나타내는 것에 대한 설명으로 옳은 것은?"; x.img = imgSrc(id); setMcq(x, R, CI[id].d, ds.map(function (d) { return CI[d].d; })); x._kc = [id]; x._kn = ds; x._ans = id; x._ds = ds;
+    x.e = "그림은 「" + CI[id].n + "」이야. 다른 보기는 " + ds.map(function (d) { return CI[d].n; }).join("·") + "에 대한 설명이야."; return x; };
+  /* 지질 시대 장면 A·B·C 순서(자료집 21번식) */
+  var ERA = ["precam", "paleo", "meso", "ceno"].filter(function (id) { return IMGS[id]; });
+  B.sceneEra = function (R, p, W) { if (ERA.length < 4 || !ERA.some(function (id) { return CI[id].p === p; })) return null;
+    var three = shuf(R, ERA).slice(0, 3), lab = ["A", "B", "C"], x = mk("mcq", p, "sceneEra"); LASTFAM = "era";
+    function str(a) { return a.map(function (id, k) { return lab[k] + " " + CI[id].n; }).join(" · "); }
+    var ans = str(three), seen = {}, ds = []; seen[ans] = 1;
+    for (var t = 0; t < 60 && ds.length < 3; t++) { var a = shuf(R, ERA).slice(0, 3), s = str(a); if (!seen[s]) { seen[s] = 1; ds.push(s); } }
+    if (ds.length < 3) return null;
+    x.q = "그림 A~C는 서로 다른 지질 시대의 모습이야. 각 그림에 알맞은 시대를 바르게 짝지은 것은?"; x.imgs = three.map(function (id, k) { return [imgSrc(id), lab[k]]; });
+    setMcq(x, R, ans, ds); x._kc = three.slice(); x._kn = []; x._own = 1; x.e = ans + ". 오래된 순서는 " + ERA.map(function (id) { return CI[id].n; }).join(" → ") + "이야."; return x; };
+  /* 대화 삽화(수능 한국사 최다 유형): 학생들이 말풍선으로 단서를 주고 (가)를 맞힘 */
+  B.talk = function (R, p, W) { var ids = partC(p).filter(function (id) { return fClue(id).length && distractC(R, id, 3).length >= 3; }); if (!ids.length) return null;
+    var id = fpick(R, ids, function (i) { return "c:" + i; }, W); if (!id) return null; var ds = distractC(R, id, 3); if (ds.length < 3) return null;
+    var fc = shuf(R, fClue(id)).map(function (t) { return t.replace(/이것/g, "(가)").replace(/\(가\)(으로|은|을|과|이(?!다))/g, function (m, j) { return "(가)" + ({ "은": "는", "을": "를", "과": "와", "으로": "로", "이": "가" })[j]; }); }), lines = [];
+    if (KB.Y && KB.Y[id]) lines.push("(가)는 " + Math.floor(KB.Y[id]) + "년 무렵의 일이야.");
+    lines.push(fc[0] + (/[.!?]$/.test(fc[0]) ? "" : ".")); if (fc[1] && lines.length < 3) lines.push(fc[1] + (/[.!?]$/.test(fc[1]) ? "" : "."));
+    if (lines.length < 2) { var w = String(CI[id].d).split(/\s+/); var dd0 = String(CI[id].d).replace(CI[id].n, "(가)"), lc = dd0.charCodeAt(dd0.length - 1); lines.push("뜻을 풀면 '" + dd0 + "'" + (lc >= 0xAC00 && lc <= 0xD7A3 && (lc - 0xAC00) % 28 ? "이야." : "야.")); }
+    var bad = ds.some(function (d) { return lines.some(function (l) { return l.indexOf(CI[d].n) >= 0; }); }) || lines.some(function (l) { return l.indexOf(CI[id].n) >= 0; }); if (bad) return null;
+    var who = shuf(R, [0, 1, 2, 3]), x = mk("mcq", p, "talk"); x.q = "대화의 (가)에 해당하는 것은?"; x.talk = lines.map(function (l, k) { return [who[k], l]; });
+    setMcq(x, R, CI[id].n, ds.map(function (d) { return CI[d].n; })); x._kc = [id]; x._kn = ds; x._ans = id; x._ds = ds; x.e = "(가) = " + CI[id].n + ". " + CI[id].d + "."; return x; };
+  /* 그림 + <보기> ㄱㄴㄷ(통합과학 장치·순환 그림 문항식): 그림 속 개념에 대한 옳은 설명 고르기 */
+  B.sceneBogi = function (R, p, W) { var ids = partC(p).filter(function (id) { return IMGS[id] && fClue(id).length >= 1 && distractC(R, id, 3).length >= 2; }); if (!ids.length) return null;
+    var id = fpick(R, ids, function (i) { return "c:" + i; }, W); if (!id) return null; var ds = distractC(R, id, 3);
+    var tr = shuf(R, fClue(id)).slice(0, 2).map(function (t) { return [t.replace(/이것라고/g, "이것이라고"), 1]; }), fa = [];
+    function bc(s) { var ch = String(s).charCodeAt(String(s).length - 1); return ch >= 0xAC00 && ch <= 0xD7A3 && (ch - 0xAC00) % 28 > 0; }
+    ds.forEach(function (d) { var dd = String(CI[d].d).replace(/[.]$/, ""); if (/다$/.test(dd)) return; fa.push(["이것은 " + dd + (bc(dd) ? "이다" : "다") + ".", 0]); });
+    var st = shuf(R, tr.concat(shuf(R, fa).slice(0, 4 - tr.length))).slice(0, 4); if (st.length < 3 || !st.some(function (s) { return s[1]; }) || st.every(function (s) { return s[1]; })) return null;
+    var seen = {}; if (st.some(function (s) { var k = nz(s[0]); if (seen[k]) return 1; seen[k] = 1; return CI[id].n && s[0].indexOf(CI[id].n) >= 0; })) return null;
+    var x = mk("bogi", p, "sceneBogi"); x.q = "그림이 나타내는 것('이것')에 대한 설명으로 옳은 것을 <보기>에서 모두 골라 봐."; x._sub = []; x.img = imgSrc(id); x.st = st.map(function (s) { return s[0].replace(/[.]?$/, "."); }); x.a = []; st.forEach(function (s, i) { if (s[1]) x.a.push(i); });
+    x._kc = [id]; x._kn = ds; LASTFAM = "c:" + id; x.e = "그림은 「" + CI[id].n + "」이야. " + st.map(function (s, i) { return "ㄱㄴㄷㄹ".charAt(i) + " " + (s[1] ? "옳음" : "틀림"); }).join(", ") + ".";
+    x.ed = st.map(function (s, i) { return "ㄱㄴㄷㄹ".charAt(i) + ". " + (s[1] ? "옳아. 「" + CI[id].n + "」에 대한 설명이야." : "틀려. 다른 개념에 대한 설명이야."); }); return x; };
+  var W = { defMcq: 3, nameMcq: 3, defOx: 2, defMatch: 1, tab: 4, tabR: 3, tabOx: 3, tabCloze: 3, tabMatch: 2, order: 2, next: 2, drag: 2, klsMcq: 2, klsNeg: 1.5, klsOx: 1.5, fCloze: 3, fOx: 2.5, bogi: 2, calc: 2.5, tabSpot: 2.5, defCloze: 2, seqSlot: 2, prev: 1.5, tabSlot: 2, dataEff: 1.5, dataNeut: 1.5, dgFill: 1.5, clue: 2, causeMatch: 1.2 }; if (KB.HIST) { W.yrMatch = 1.5; W.yrEdge = 1.5; W.decDrag = 1.2; } if (KB.MAP) { W.mapPick = 2; W.mapWhat = 1.6; } W.talk = KB.HIST ? 2.5 : 1; if (KB.IMG) { W.sceneBogi = 1.6; W.scene = 3; W.sceneDef = 2; if (!KB.HIST) W.sceneEra = 0.8; }
   function make(p, seed, only) {
     var R = rng(seed), names = only ? [only] : Object.keys(W), tot = 0, i, k;
     for (var tries = 0; tries < 30; tries++) {
@@ -861,7 +974,7 @@ var SC2 = (function (KB) {
 
   /* ---------- 난이도 ---------- */
   var BASE = { defMcq: 1.3, nameMcq: 1.2, defOx: 0.9, defMatch: 1.9, tab: 1.6, tabR: 1.8, tabOx: 1.2, tabCloze: 1.5, tabMatch: 2.0, order: 1.8, next: 2.0, drag: 1.9, klsMcq: 1.4, klsNeg: 2.0, klsOx: 0.9, fCloze: 1.4, fOx: 1.0, bogi: 2.4, eff: 1.7, neut: 2.0, neutK: 1.8, cuo: 1.6, agcu: 1.8, heatbud: 1.7, pyr: 1.6, induct: 2.1, indStr: 1.4, power: 1.3, loss: 2.3, tabSpot: 2.0, fSpot: 1.8, defCloze: 1.5, seqSlot: 2.2, prev: 2.2, tabSlot: 2.3, dataEff: 2.3, dataNeut: 2.6, bogiF: 2.4 };
-  BASE.hIon = 3.6; BASE.hIdent = 3.3; BASE.hEl = 3.4; BASE.hInd = 3.4; BASE.hStr = 3.4; BASE.hFl = 3.3; BASE.hFw = 3.3; BASE.hPy = 3.5; BASE.hLs = 3.5; BASE.hEn = 3.3; BASE.hFus = 3.4; BASE.hBud = 3.4; BASE.hBox = 3.2; BASE.hCo2 = 3.3; BASE.hDg = 3.2; BASE.hSunL = 3.2; BASE.hDis = 3.3; BASE.hEdg = 3.3; BASE.hVar = 3.0; BASE.hRes = 2.8; BASE.hMid = 2.7; BASE.hBogi = 2.6; BASE.hNeut2 = 2.5; BASE.hEff2 = 2.4; BASE.hCombo = 2.8; BASE.hSeqNeg = 2.7;
+  BASE.hIon = 3.6; BASE.hIdent = 3.3; BASE.hEl = 3.4; BASE.hInd = 3.4; BASE.hStr = 3.4; BASE.hFl = 3.3; BASE.hFw = 3.3; BASE.hPy = 3.5; BASE.hLs = 3.5; BASE.hEn = 3.3; BASE.hFus = 3.4; BASE.hBud = 3.4; BASE.hBox = 3.2; BASE.hCo2 = 3.3; BASE.hDg = 3.2; BASE.hSunL = 3.2; BASE.hDis = 3.3; BASE.hEdg = 3.3; BASE.hVar = 3.0; BASE.hRes = 2.8; BASE.hMid = 2.7; BASE.hBogi = 2.6; BASE.hNeut2 = 2.5; BASE.hEff2 = 2.4; BASE.hCombo = 2.8; BASE.clue = 1.9; BASE.causeMatch = 2.2; BASE.yrMatch = 2.1; BASE.yrEdge = 2.0; BASE.decDrag = 2.0; BASE.mapPick = 2.2; BASE.mapWhat = 2.0; BASE.hSeqNeg = 2.7; BASE.scene = 1.6; BASE.sceneDef = 2.0; BASE.sceneEra = 2.3; BASE.talk = 2.0; BASE.sceneBogi = 2.6;
   function diff(x) {
     var f = {}, s = BASE[x.gid] != null ? BASE[x.gid] : 1.5, ids = x._kc.length ? x._kc : x._kn, lv = 0, n = 0, pg = 0;
     uniq(ids).forEach(function (id) { if (CI[id]) { lv += CI[id].lv; pg += CI[id].pg.length; n++; } });
@@ -911,7 +1024,7 @@ var SC2 = (function (KB) {
     /* 핵심 키워드는 화면(발문·자료·정답·항목) 어딘가에 실제로 나와야 함(설명 고르기는 정답 설명이 그 개념) */
     var screen = [x.q, x.p, x.t === "mcq" ? x.o[x.a] : "", x.t === "cloze" ? x.a : "", (x.st || []).join(" "), (x.it || []).join(" "), (x.cat || []).join(" "), (x.pairs || []).map(function (q) { return q.join(" "); }).join(" "), (x.tk || []).join(" "), x.s || "", (x.r || []).map(function (q) { return q.join(" "); }).join(" "), (x.h || []).join(" "), x.fix || "", (x.tb || []).map(function (q) { return q.join(" "); }).join(" ")].join(" ");
     x._kc.forEach(function (id) { var c = CI[id]; if (!c) return; var shown = [c.n].concat(c.al).some(function (n) { return screen.indexOf(n) >= 0; }) || (x.gid === "nameMcq" && id === x._ans) || (x.p === c.d) || screen.indexOf(c.d) >= 0 || (x.t === "mcq" && x.o[x.a] === c.d) || (x._imp && x._imp.indexOf(id) >= 0) || x._calc || (x.gid === "order" || x.gid === "next" || x.gid === "drag" || x.gid === "prev" || x.gid === "seqSlot");
-      if (!shown && x.gid !== "fCloze" && x.gid !== "fOx" && x.gid !== "fSpot") push("A6", "핵심 키워드가 화면에 없음 " + c.n); });
+      if (!shown && x.gid !== "fCloze" && x.gid !== "fOx" && x.gid !== "fSpot" && x.gid !== "sceneBogi") push("A6", "핵심 키워드가 화면에 없음 " + c.n); });
     if (x.t === "mcq") {
       if (!Array.isArray(x.o) || x.o.length < 2) push("M1", "보기 부족");
       var minO = (x._truth && (x._truth.tab || x._truth.tabR) && tabT((x._truth.tab || x._truth.tabR)[0]).rows.length === 2) || x.gid === "induct" || x.gid === "neutK" ? 2 : 3; if (x.o.length < minO) push("M2", "보기 " + x.o.length + "개");
@@ -942,7 +1055,7 @@ var SC2 = (function (KB) {
       if (t.klsOx) { var KK = KB.K.filter(function (k) { return k.id === t.klsOx[0]; })[0], it2 = KK.it.filter(function (q) { return q[0] === t.klsOx[1]; })[0]; if ((it2[1] === t.klsOx[2]) !== x.a) push("U1", "OX 판정 틀림"); }
       if (t.def && (t.def[0] === t.def[1]) !== x.a) push("U1", "OX 판정 틀림"); }
     if (x.t === "order") { if (x.it.length < 3) push("R1", "순서 항목 부족"); if (uniq(x.it).length !== x.it.length) push("R2", "순서 항목 중복"); var Sq = KB.S.filter(function (s) { return s.id === x._truth.seq[0]; })[0]; var idx = x.it.map(function (s) { return Sq.it.indexOf(s); }); for (var i = 1; i < idx.length; i++) if (!(idx[i] > idx[i - 1])) push("R3", "순서 어긋남"); }
-    if (x.t === "drag") { if (x.it.length !== x.c.length) push("D1", "분류 길이"); if (uniq(x.it).length !== x.it.length) push("D2", "분류 항목 중복"); x.cat.forEach(function (c, i) { if (x.c.indexOf(i) < 0) push("D3", "빈 칸: " + c); }); var Kd = KB.K.filter(function (k) { return k.id === x._truth.kls; })[0]; x.it.forEach(function (s, i) { var q = Kd.it.filter(function (t) { return t[0] === s; })[0]; if (!q || q[1] !== x.c[i]) push("U1", "분류 정답 어긋남 " + s); }); }
+    if (x.t === "drag") { if (x.it.length !== x.c.length) push("D1", "분류 길이"); if (uniq(x.it).length !== x.it.length) push("D2", "분류 항목 중복"); x.cat.forEach(function (c, i) { if (x.c.indexOf(i) < 0) push("D3", "빈 칸: " + c); }); if (x.gid === "decDrag") { x._truth.dec.forEach(function (id, i) { if (x.cat[x.c[i]] !== Math.floor(yI(id) / 10) * 10 + "년대") push("U1", "연대 틀림 " + CI[id].n); }); } else { var Kd = KB.K.filter(function (k) { return k.id === x._truth.kls; })[0]; x.it.forEach(function (s, i) { var q = Kd.it.filter(function (t) { return t[0] === s; })[0]; if (!q || q[1] !== x.c[i]) push("U1", "분류 정답 어긋남 " + s); }); } }
     if (x.t === "match") { if (x.pairs.length < 3) push("P1", "짝 부족"); var L = x.pairs.map(function (q) { return nz(q[0]); }), Rr = x.pairs.map(function (q) { return nz(q[1]); }); if (uniq(L).length !== L.length || uniq(Rr).length !== Rr.length) push("P2", "짝 중복");
       if (x.gid === "tabMatch") { var Tm = tabT(x._truth.match[0]); x.pairs.forEach(function (q) { Tm.rows.forEach(function (r) { var has = vals(r, x._truth.match[1]).map(nz).indexOf(nz(q[1])) >= 0; if (rowName(r) === q[0] && !has) push("U1", "짝 틀림"); if (rowName(r) !== q[0] && has && x.pairs.some(function (z) { return z[0] === rowName(r); })) push("U2", "다른 짝도 참 " + q[1]); }); }); } }
     if (x.t === "bogi") { if (x.st.length < 3 || x.st.length > 4) push("B1", "보기 수"); if (x._calc && HM[x._calc.k]) { var Fm = HM[x._calc.k](x._calc.prm), mp = {}; Fm.forEach(function (f) { var k = nz(endDa(qj(f.s))); if (k in mp && mp[k] !== f.v) push("K4", "같은 문장 참거짓 충돌 " + f.s); mp[k] = f.v; }); x.st.forEach(function (t, i) { var k = nz(t); if (!(k in mp)) push("K3", "모델에 없는 보기 " + t); else if (mp[k] !== (x.a.indexOf(i) >= 0)) push("K3", "참거짓 틀림 " + t); }); } if (!x.a.length) push("B2", "옳은 것 없음"); x._sub.forEach(function (o) { audit(o).forEach(function (e) { push("B3", e); }); }); if (uniq(x.st).length !== x.st.length) push("B4", "보기 중복"); }
@@ -1004,5 +1117,6 @@ var SC2 = (function (KB) {
   }
 
   return { confus: confus, makeHard: makeHard, H: H, make: make, cgPath: cgPath, card: card, cgOrder: cgOrder, KD: KD, finalize: finalize, rng: rng, review: review, easy: easy, famsOf: famsOf, FORMS: FORMS, audit: audit, diff: diff, calib: calib, setWeights: setWeights, DCUT: DCUT, B: B, X: X, W: W, CI: CI, tagText: tagText, josa: josa, batchim: batchim, parts: Object.keys(KB.P), KB: KB };
-})(typeof SC2KB !== "undefined" ? SC2KB : require("./kb.js"));
-if (typeof module !== "undefined") module.exports = SC2;
+}
+var SC2 = SC2ENG(typeof SC2KB !== "undefined" ? SC2KB : require("./kb.js"));
+if (typeof module !== "undefined") { module.exports = SC2; SC2.ENG = SC2ENG; }
